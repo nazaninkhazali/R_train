@@ -1,7 +1,6 @@
 ---
 title: "Practical 04: Do penguin species with longer wings also have longer beaks?"
 format: html
-editor: visual
 ---
 
 # Setup
@@ -9,29 +8,33 @@ editor: visual
 ```{r}
 #| label: setup
 #| message: false
+
+# load the tidyverse packages
 library(tidyverse)
 
+# read in the data and save it as many_penguins
 many_penguins <- read_csv("https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2026/2026-07-14/many_penguins.csv")
 ```
 
 # Get to know the data
 
-## Dimensions
+## Rows and columns
 
 ```{r}
+# dim() gives the number of rows and then the number of columns
 dim(many_penguins)
 ```
 
-The data has **93 rows and 14 columns**. Each row is **one individual penguin** that was measured (with its species, genus, sex and a set of body measurements).
+There are 93 rows and 14 columns. Each row is one penguin that was measured.
 
 ## Penguins per species
 
 ```{r}
-many_penguins |>
-  count(species, sort = TRUE)
+# count() counts how many rows each species has
+count(many_penguins, species)
 ```
 
-There are 18 species. The number of penguins measured per species is small: between 4 and 10 (*Eudyptes chrysocome* has the most, with 10).
+There are 18 species. Only a few penguins were measured for each species (between 4 and 10).
 
 # Find and remove outliers
 
@@ -39,36 +42,41 @@ There are 18 species. The number of penguins measured per species is small: betw
 
 ```{r}
 #| warning: false
+
+# wing length on x, beak length on y, colour by genus
 ggplot(many_penguins, aes(x = wing.length, y = beak.length_culmen, colour = genus)) +
   geom_point()
 ```
 
-Most points form a cloud, but four points in the bottom-right corner sit far away from the rest of their genus: they have long wings (about 170-180 mm) but short beaks (about 47-67 mm). The red *Aptenodytes* point at a wing length of 170 mm is far below the other *Aptenodytes* points, which have beaks of about 95-110 mm.
+Most of the points are in a group in the middle, but there are 4 points in the bottom right corner (long wings but short beaks) that are far away from the other points of their genus.
 
-(The 14 penguins with a missing `wing.length` are dropped by `ggplot()`, which gives a warning that I hid.)
-
-## Finding the outliers
+## Find the outliers
 
 ```{r}
-many_penguins |>
-  filter(wing.length > 150, beak.length_culmen < 70) |>
-  select(species, genus, sex, wing.length, beak.length_culmen)
+# keep only the rows with a long wing AND a short beak
+filter(many_penguins, wing.length > 150, beak.length_culmen < 70)
 ```
 
-The four points are one *Aptenodytes forsteri* (sex unknown) and three *Eudyptes pachyrhynchus* (two females, one male).
+The four penguins are one *Aptenodytes forsteri* and three *Eudyptes pachyrhynchus*.
 
-## Cleaning
+## Make penguins_clean
 
 ```{r}
-penguins_clean <- many_penguins |>
-  select(species, genus, wing.length, beak.length_culmen) |>
-  filter(!is.na(wing.length)) |>
-  filter(!(wing.length > 150 & beak.length_culmen < 70))
+# step 1: keep only the 4 columns I need
+penguins_clean <- select(many_penguins, species, genus, wing.length, beak.length_culmen)
 
+# step 2: remove rows where wing.length is missing
+penguins_clean <- filter(penguins_clean, !is.na(wing.length))
+
+# step 3: remove the 4 outliers
+# (I keep the rows that are NOT long wing and short beak)
+penguins_clean <- filter(penguins_clean, !(wing.length > 150 & beak.length_culmen < 70))
+
+# check how many penguins are left
 nrow(penguins_clean)
 ```
 
-I removed these four penguins because their wing and beak lengths do not fit with the other members of their genus (e.g. an *Aptenodytes* penguin with a 67 mm beak when the others have about 100 mm, and *Eudyptes* penguins with wings 50-60 mm longer than any other *Eudyptes*). They are most likely data-entry or measurement mistakes (for example, a wing length measured in the wrong unit or the wrong penguin's value recorded), but I can't be certain. I also removed the 14 penguins without a wing length, leaving 75 penguins.
+I removed these 4 penguins because they are very different from the other penguins of the same genus (for example an *Aptenodytes* with a much shorter beak than the others). It is probably a mistake in the measuring or in the data, but I can't be sure.
 
 # Draft figure
 
@@ -77,47 +85,49 @@ ggplot(penguins_clean, aes(x = wing.length, y = beak.length_culmen, colour = gen
   geom_point()
 ```
 
-There is a clear positive relationship: penguins with longer wings tend to have longer beaks. The *Aptenodytes* (king and emperor) penguins sit in the top-right, the small *Eudyptula* (little penguin) in the bottom-left, and the other genera lie in between.
+The points go up from the bottom left to the top right, so penguins with longer wings also have longer beaks.
 
 # Summarise by species
 
 ```{r}
-species_summary <- penguins_clean |>
-  group_by(species, genus) |>
-  summarise(
-    n = n(),
-    mean_wing = mean(wing.length),
-    mean_beak = mean(beak.length_culmen),
-    .groups = "drop"
-  )
+# step 1: group the data by species and genus
+penguins_grouped <- group_by(penguins_clean, species, genus)
 
+# step 2: calculate n, mean wing length and mean beak length for each group
+species_summary <- summarise(penguins_grouped,
+                             n = n(),
+                             mean_wing = mean(wing.length),
+                             mean_beak = mean(beak.length_culmen))
+
+# look at the result
 species_summary
 ```
 
-The summary has one row per species (18 rows). After cleaning, *Eudyptes pachyrhynchus* is based on a single penguin, and most other species on only 4-5.
+Now there is one row for each of the 18 species. One species (*Eudyptes pachyrhynchus*) only has 1 penguin left.
 
 # Final figure
 
 ```{r}
 #| label: final-figure
+
 final_plot <- ggplot(species_summary, aes(x = mean_wing, y = mean_beak, colour = genus)) +
   geom_point(size = 3) +
-  labs(
-    x = "Mean wing length (mm)",
-    y = "Mean beak length (mm)",
-    colour = "Genus",
-    title = "Penguin species with longer wings have longer beaks",
-    caption = "Data: Many penguins, TidyTuesday (2026-07-14)"
-  ) +
+  labs(title = "Penguin species with longer wings have longer beaks",
+       x = "Mean wing length (mm)",
+       y = "Mean beak length (mm)",
+       colour = "Genus",
+       caption = "Data: Many penguins, TidyTuesday (2026-07-14)") +
   theme_minimal()
 
+# show the plot
 final_plot
 
-ggsave("penguins_final.png", final_plot, width = 7, height = 5, dpi = 300, bg = "white")
+# save the plot as a png file
+ggsave("penguins_final.png", final_plot, width = 7, height = 5, bg = "white")
 ```
 
-Each point is one species. Species with a longer mean wing length also tend to have a longer mean beak, with the *Aptenodytes* species at the top-right and *Eudyptula minor* at the bottom-left.
+Each point is one species. The species with longer wings also have longer beaks.
 
 # Conclusion
 
-Yes, penguin species with longer wings generally also have longer beaks: across the 18 species, mean wing length and mean beak length are strongly positively related (correlation about 0.91), and the pattern is clearest because of the very large *Aptenodytes* and very small *Eudyptula* penguins. A limitation is the small sample: most species are represented by only 4-5 penguins (and *Eudyptes pachyrhynchus* by just one after removing outliers), so the species means are uncertain, and the association is driven partly by differences between genera rather than within them.
+Yes, penguin species with longer wings also have longer beaks. The points go up from the bottom left to the top right. A limitation is that only a few penguins were measured for each species (about 4 or 5), and one species has only 1 penguin, so the averages might not be very accurate.
