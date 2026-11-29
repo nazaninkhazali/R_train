@@ -1,0 +1,68 @@
+---
+title: Exploratory data analysis
+subtitle: Exercises for Day 3
+author: Nazanin Khazali
+date: '2026-10-16'
+format: html
+embed-resources: true
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(nycflights13)
+```
+
+## Exploring flights with ggplot
+
+### Plot departure delay against arrival delay
+
+```{r}
+ggplot(flights, aes(x = dep_delay, y = arr_delay)) +
+  geom_point() +
+  labs(title = "Departure delay and arrival delay",
+       x = "Departure delay (minutes)",
+       y = "Arrival delay (minutes)") +
+  theme_minimal()
+```
+
+The points follow a straight upward line: flights that leave late also arrive late. So most arrival delays are caused by departure delays. A few points are away from the line, which are flights that made up time in the air or lost more of it.
+
+### Boxplot of distance flown by each carrier
+
+```{r}
+ggplot(flights, aes(x = carrier, y = distance)) +
+  geom_boxplot() +
+  labs(title = "Distance flown by carrier",
+       x = "Carrier",
+       y = "Distance (miles)") +
+  theme_minimal()
+```
+
+A boxplot shows the median (the middle line) rather than the mean. Carriers differ a lot in typical distance, for example some fly mostly short routes and others long ones.
+
+### Boxplot of air time by origin
+
+```{r}
+ggplot(flights, aes(x = origin, y = air_time)) +
+  geom_boxplot() +
+  labs(title = "Air time by origin airport",
+       x = "Origin",
+       y = "Air time (minutes)") +
+  theme_minimal()
+```
+
+### Distribution of air time across origin
+
+```{r}
+ggplot(flights, aes(x = air_time)) +
+  geom_histogram(binwidth = 10, fill = "steelblue") +
+  facet_wrap(~ origin) +
+  labs(title = "Distribution of air time by origin",
+       x = "Air time (minutes)",
+       y = "Number of flights") +
+  theme_minimal()
+```
+
+R gives a warning that rows with missing `air_time` were removed. These are cancelled flights, which have no air time, so it is fine to leave them out.
