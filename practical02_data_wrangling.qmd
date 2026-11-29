@@ -1,0 +1,207 @@
+---
+title: Data wrangling
+subtitle: Exercises for Day 2
+author: Nazanin Khazali
+date: '2026-10-15'
+format: html
+embed-resources: true
+---
+
+We will work with the flights data for these exercises. The exercises aim to help you remember the format of functions and test how well you can combine the functions logically. The exercises build in complexity.
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(nycflights13)
+```
+
+## Recap the basic dplyr verbs
+
+Remind yourself what the flights data looks like (column names, dimensions, a general summary of the flights object).
+
+```{r}
+#| label: recap
+colnames(flights)
+dim(flights)
+glimpse(flights)
+summary(flights)
+```
+
+### How many flights departed in January or February?
+
+`filter()` keeps rows; `|` means "or" and `count()` counts the remaining rows.
+
+```{r}
+flights |>
+  filter(month == 1 | month == 2) |>
+  count()
+```
+
+### List the flights that departed with UA or AA and flew more than 1000 miles.
+
+Return only the first 10 flights, showing the carrier, flight number, and distance flown.
+
+```{r}
+flights |>
+  filter((carrier == "UA" | carrier == "AA") & distance > 1000) |>
+  select(carrier, flight, distance) |>
+  head(n = 10)
+```
+
+### Identify whether any flights departed on time but arrived more than 30 minutes late.
+
+"On time" is a departure delay of 0 or less. If the count is above 0, then yes.
+
+```{r}
+flights |>
+  filter(dep_delay <= 0 & arr_delay > 30) |>
+  count()
+```
+
+### Sort flights by carrier, and then within carrier sort by departure delay.
+
+```{r}
+flights |>
+  arrange(carrier, dep_delay) |>
+  head()
+```
+
+(Use `arrange(carrier, desc(dep_delay))` to put the largest delays first within each carrier.)
+
+### Calculate a new variable called `gain`, which is the _arrival delay_ - _departure delay_
+
+```{r}
+flights |>
+  mutate(gain = arr_delay - dep_delay) |>
+  select(carrier, flight, dep_delay, arr_delay, gain) |>
+  head()
+```
+
+A positive gain means the flight arrived later than it departed; a negative gain means it made up time in the air.
+
+### Create a `delay_category` variable
+
+"on time" (delay ≤ 0), "minor" (0-30), "moderate" (30-60), "severe" (\>60)
+
+Here "delay" is the departure delay. `case_when()` checks the conditions in order. I use an explicit `> 60` for "severe" (rather than `TRUE`) so that cancelled flights (`NA` delay) stay `NA` instead of being labelled severe.
+
+```{r}
+flights |>
+  mutate(delay_category = case_when(
+    dep_delay <= 0  ~ "on time",
+    dep_delay <= 30 ~ "minor",
+    dep_delay <= 60 ~ "moderate",
+    dep_delay > 60  ~ "severe"
+  )) |>
+  select(carrier, flight, dep_delay, delay_category) |>
+  head()
+```
+
+## Complex exercises
+
+### Assuming you wanted to depart on time, which carrier would you recommend?
+
+Group by carrier, then summarise the delay. The carrier with the lowest average departure delay (and the highest share of on-time departures) is the best choice.
+
+```{r}
+flights |>
+  group_by(carrier) |>
+  summarize(mean_dep_delay = mean(dep_delay, na.rm = TRUE),
+            prop_on_time = mean(dep_delay <= 0, na.rm = TRUE)) |>
+  arrange(mean_dep_delay)
+```
+
+The carrier at the top of this table is the one to recommend. (Check the median too, since a few extreme delays can distort the mean.)
+
+### Which destinations were served by the most carriers?
+
+```{r}
+flights |>
+  group_by(dest) |>
+  summarize(n_carriers = n_distinct(carrier)) |>
+  arrange(desc(n_carriers)) |>
+  head(n = 10)
+```
+
+Show only the destination(s) at the top (including ties):
+
+```{r}
+flights |>
+  group_by(dest) |>
+  summarize(n_carriers = n_distinct(carrier)) |>
+  filter(n_carriers == max(n_carriers))
+```
+
+### Find the total distance flown by each carrier.
+
+```{r}
+flights |>
+  group_by(carrier) |>
+  summarize(total_distance = sum(distance)) |>
+  arrange(desc(total_distance))
+```
+
+### What were the fastest flights (highest air speed)?
+
+Create a speed variable (distance/air_time \* 60) and arrange accordingly.
+
+```{r}
+flights |>
+  mutate(speed = distance / air_time * 60) |>
+  arrange(desc(speed)) |>
+  select(carrier, flight, origin, dest, distance, air_time, speed) |>
+  head(n = 10)
+```
+
+Speed is in miles per hour (`air_time` is in minutes, hence `* 60`).
+
+### Create delay categories, then count flights in each category by carrier
+
+```{r}
+flights_cat <- flights |>
+  mutate(delay_category = case_when(
+    dep_delay <= 0  ~ "on time",
+    dep_delay <= 30 ~ "minor",
+    dep_delay <= 60 ~ "moderate",
+    dep_delay > 60  ~ "severe"
+  ))
+
+flights_cat |>
+  count(carrier, delay_category)
+```
+
+A plot makes the table easier to read:
+
+```{r}
+flights_cat |>
+  drop_na(delay_category) |>
+  ggplot(aes(x = carrier, fill = delay_category)) +
+  geom_bar(position = "fill") +
+  labs(title = "Departure delay categories by carrier",
+       x = "Carrier",
+       y = "Proportion of flights",
+       fill = "Delay category")
+```
+
+### Plot the number of flights per month.
+
+::: {.callout-tip icon="false"}
+### Hints
+
+
+-   to create a line chart, use `geom_line()`
+
+-   to count the total number of rows in a group use `n()`
+
+:::
+
+```{r}
+flights |> 
+  group_by(month) |> 
+  summarise(n = n()) |> 
+  remove_missing() |> 
+ggplot(aes(month, n)) +
+  geom_line() +
+   scale_x_continuous(expand = c(0, NA)) 
+```
