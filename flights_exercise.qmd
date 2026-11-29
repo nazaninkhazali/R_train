@@ -1,0 +1,243 @@
+---
+title: "Exploring the flights data"
+format: html
+editor: visual
+---
+
+# Set up
+
+```{r}
+#| label: setup
+library(tidyverse)
+library(nycflights13)
+```
+
+**What is different between loading `tidyverse` and `nycflights13`?**
+
+- `tidyverse` is a collection of packages (ggplot2, dplyr, readr, ...). Loading it attaches
+  *functions* and prints a message listing the packages attached and any conflicts
+  (e.g. `dplyr::filter()` masks `stats::filter()`).
+- `nycflights13` is a *data* package. It attaches no functions and prints nothing, but it
+  quietly makes several datasets available (`flights`, `airlines`, `airports`, `planes`,
+  `weather`). They are lazy-loaded, so they don't appear in the Environment pane until used.
+
+## Viewing the data
+
+```{r}
+#| label: view-flights
+glimpse(flights)   # compact overview: columns, types, first values
+head(flights)      # first six rows
+# View(flights)    # opens a spreadsheet-style viewer (run interactively, not when rendering)
+```
+
+# Exploratory analysis
+
+> You get some data - you don't know what format it is, what it's meant to look like, or
+> what questions you can ask of it.
+
+## How much data is in `flights`?
+
+Data in a table is measured by its number of rows (observations) and columns (variables).
+
+```{r}
+#| label: size
+dim(flights)     # rows, columns
+nrow(flights)
+ncol(flights)
+```
+
+`flights` has 336,776 rows (one per flight) and 19 columns (variables).
+
+## What type of data is stored?
+
+```{r}
+#| label: types
+colnames(flights)
+summary(flights)
+```
+
+- `dep_time`: actual departure time (format `hhmm`, local time)
+- `arr_time`: actual arrival time (format `hhmm`, local time)
+- `air_time`: minutes spent in the air
+
+**The test:** a *sanity check* (consistency check). The time between departure and arrival
+should equal the air time (roughly: `arr_time - dep_time` ≈ `air_time`). If the numbers
+don't agree, we have misunderstood the variables or there are errors in the data.
+
+```{r}
+#| label: sanity-check
+flights |>
+  select(dep_time, arr_time, air_time) |>
+  head(10)
+```
+
+Look at the first flight: departs 5:17 (`517`), arrives 8:30 (`830`). That is 3 h 13 min =
+193 min, but `air_time` is 227. They don't match, because:
+
+1. Times are stored as `hhmm` numbers, not minutes, so `830 - 517 = 313` is meaningless as a
+   duration. They need converting to minutes first.
+2. `dep_time` and `arr_time` are in *local* time. Flights between time zones (here, arrivals
+   in other zones) shift the arrival clock time, and `air_time` is only time in the air
+   (it excludes taxiing).
+
+So these three variables can't be compared by naive subtraction. This is why checking
+data against its documentation (`?flights`) matters.
+
+A similar test using just `dep_time` and `arr_time`: **does the arrival come after the
+departure?** Ordering check - `arr_time` should be larger than `dep_time`.
+
+```{r}
+#| label: order-check
+flights |>
+  filter(arr_time < dep_time) |>
+  select(dep_time, arr_time) |>
+  head()
+
+sum(flights$arr_time < flights$dep_time, na.rm = TRUE)
+```
+
+Some flights have `arr_time < dep_time`. These are red-eye flights that cross midnight
+(e.g. depart 2350, arrive 0120 the next day), so they aren't errors, but we need to know this
+before analysing the data.
+
+## Hypothesis generation
+
+1. Flights departing later in the day have longer departure delays (delays accumulate through
+   the day).
+2. Departure delay differs by origin airport (EWR, JFK, LGA).
+
+(Others: delays are longer in summer/winter months; longer flights - `distance` - recover
+time and arrive with smaller delays than they departed with.)
+
+# Exploring values and distributions of numerical variables
+
+## Explore categorical variables
+
+### What are the locations flights are leaving from?
+
+```{r}
+#| label: origins
+flights$origin |> unique()
+```
+
+Three airports: EWR (Newark), LGA (LaGuardia) and JFK.
+
+### How many destinations are these flights leaving for?
+
+```{r}
+#| label: destinations
+flights$dest |> n_distinct()
+```
+
+105 destinations.
+
+### Gauge the level of departure delays
+
+::: {.callout-note}
+### Note
+We need `na.rm = TRUE` as an argument within `range()`, `mean()`, and `median()`. Without it
+the functions detect NAs in the data and return NA.
+:::
+
+```{r}
+#| label: delays
+flights$dep_delay |> range(na.rm = TRUE)
+flights$dep_delay |> mean(na.rm = TRUE)
+flights$dep_delay |> median(na.rm = TRUE)
+```
+
+Delays range from 43 minutes early (-43) to 1301 minutes late (~21.7 hours). The mean (about
+12.6 min) is much larger than the median (-2 min): most flights leave on time or slightly
+early, but a small number of very long delays pull the mean up (a right-skewed distribution).
+
+# Exploratory analysis with `ggplot`
+
+## Associations between two variables
+
+```{r}
+#| label: dist-delay
+ggplot(flights,
+       aes(x = distance,
+           y = dep_delay)) +
+  geom_point() +
+  labs(title = "Departure delay by flight distance",
+       x = "Distance (miles)",
+       y = "Departure delay (minutes)")
+```
+
+## Testing my hypotheses
+
+**Hypothesis 1:** flights departing later in the day have longer delays.
+
+```{r}
+#| label: h1
+ggplot(flights,
+       aes(x = dep_time,
+           y = dep_delay)) +
+  geom_point(alpha = 0.2) +
+  labs(title = "Departure delay by departure time",
+       x = "Departure time (hhmm)",
+       y = "Departure delay (minutes)")
+```
+
+The delays are small in the morning and become larger and more variable later in the day,
+supporting the hypothesis. (This is also what the example plot in the exercise tests.)
+
+**Hypothesis 2:** departure delay differs by origin airport.
+
+```{r}
+#| label: h2
+ggplot(flights,
+       aes(x = origin,
+           y = dep_delay)) +
+  geom_boxplot() +
+  labs(title = "Departure delay by origin airport",
+       x = "Origin",
+       y = "Departure delay (minutes)")
+```
+
+The medians are similar across airports, with many extreme outliers at all three, so the
+differences are small. Further analysis (e.g. comparing means) would be needed.
+
+::: {.callout-note}
+### The example hypothesis from the exercise
+
+```{r}
+#| label: example
+ggplot(flights,
+       aes(x = dep_time,
+           y = dep_delay)) +
+  geom_point()
+```
+
+This tests: *"Departure delay changes with the time of day"* (later departures are more
+delayed).
+:::
+
+## Extra message
+
+```
+Warning: Removed 8255 rows containing missing values or values outside the scale range
+(`geom_point()`).
+```
+
+- **Type of message:** a *warning* (not an error). The code ran and the plot was drawn, but
+  R is telling you something happened that you might not expect. (Errors stop the code;
+  messages are just information.)
+- **Meaning:** 8,255 flights have `NA` in `dep_time` and/or `dep_delay` (these are
+  cancelled flights that never departed). ggplot cannot place a point without both x and y
+  values, so it dropped those rows.
+- **Recommended action:** don't ignore it silently. Check where the missing values are
+  (`flights |> filter(is.na(dep_delay))`), confirm they are plausible (cancelled flights),
+  and document it. Then either leave it (removal is appropriate here, since cancelled flights
+  have no delay) or filter explicitly first with `drop_na()` to be transparent:
+
+```{r}
+#| label: na-handling
+sum(is.na(flights$dep_delay))
+
+flights |>
+  drop_na(dep_time, dep_delay) |>
+  ggplot(aes(x = dep_time, y = dep_delay)) +
+  geom_point(alpha = 0.2)
+```
