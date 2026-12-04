@@ -1,0 +1,482 @@
+<title>How Fluorescence Polarization Works</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Two live simulation panels side by side, controls above, staged explanation below */
+:root{
+  --bg:#f7f9fa; --surface:#ffffff; --surface-2:#eef3f5;
+  --fg:#16242b; --muted:#5a6b73; --line:#dde4e7;
+  --accent:#0f6e7a; --accent-soft:#e3f0f1;
+  --par:#1f6fb2;      /* parallel detector */
+  --perp:#c2651b;     /* perpendicular detector */
+  --dye:#3fb84f;      /* FAM green */
+  --dye-dim:#8fbf96;
+  --vlp:#c6d2d6;
+  --beam:#7fd4de;
+  --font-head:"IBM Plex Serif",Georgia,serif;
+  --font-body:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1518; --surface:#162026; --surface-2:#1b272d;
+  --fg:#e6eef0; --muted:#9aacb3; --line:#27353b;
+  --accent:#4fc3cf; --accent-soft:#15323a;
+  --par:#5fa8e0; --perp:#e0954f; --dye:#55d166; --dye-dim:#3c6b42;
+  --vlp:#2b3a42; --beam:#2e6f78;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1518; --surface:#162026; --surface-2:#1b272d;
+  --fg:#e6eef0; --muted:#9aacb3; --line:#27353b;
+  --accent:#4fc3cf; --accent-soft:#15323a;
+  --par:#5fa8e0; --perp:#e0954f; --dye:#55d166; --dye-dim:#3c6b42;
+  --vlp:#2b3a42; --beam:#2e6f78;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.62;margin:0}
+.wrap{max-width:1060px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:1.7rem 3.5rem}
+.eyebrow{font-family:var(--font-mono);font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 .45rem}
+h1{font-family:var(--font-head);font-weight:600;font-size:clamp(1.6rem,4.6vw,2.4rem);line-height:1.16;margin:0 0 .55rem;text-wrap:balance}
+.lede{color:var(--muted);max-width:66ch;margin:0 0 1.4rem}
+h2{font-family:var(--font-head);font-weight:600;font-size:clamp(1.2rem,3vw,1.5rem);margin:2.6rem 0 .5rem;text-wrap:balance}
+h3{font-size:1rem;font-weight:600;margin:1.5rem 0 .35rem}
+p{max-width:66ch;margin:.75rem 0}
+.bar{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:.85rem 1rem;display:flex;flex-wrap:wrap;gap:.8rem 1.4rem;align-items:center;margin-bottom:1rem}
+.btn{font-family:var(--font-body);font-size:.9rem;font-weight:500;padding:.5rem 1.05rem;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--bg);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:focus-visible,input:focus-visible,.chk:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.ctl{display:flex;align-items:center;gap:.55rem;font-size:.86rem;min-width:0}
+.ctl label{white-space:nowrap;font-weight:500}
+.ctl output{font-family:var(--font-mono);color:var(--accent);min-width:3.2em}
+input[type=range]{accent-color:var(--accent);width:120px;height:1.5rem}
+.chk{display:flex;align-items:center;gap:.45rem;font-size:.86rem;font-weight:500}
+input[type=checkbox]{accent-color:var(--accent);width:1rem;height:1rem}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:1rem}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:.9rem 1rem 1rem;min-width:0}
+.ptitle{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap;margin-bottom:.1rem}
+.ptitle h3{margin:0;font-size:1.02rem}
+.ptitle .sub{font-size:.8rem;color:var(--muted)}
+canvas{display:block;width:100%;height:auto;border-radius:6px;background:var(--surface-2);margin-top:.6rem}
+.readout{display:flex;align-items:baseline;gap:.6rem;margin-top:.7rem;flex-wrap:wrap}
+.readout .big{font-family:var(--font-mono);font-size:1.7rem;font-weight:500;font-variant-numeric:tabular-nums}
+.readout .unit{font-size:.85rem;color:var(--muted)}
+.readout .note{font-size:.8rem;color:var(--muted);margin-left:auto}
+.legend{display:flex;flex-wrap:wrap;gap:.3rem .95rem;font-size:.78rem;color:var(--muted);margin-top:1rem}
+.legend span{display:inline-flex;align-items:center;gap:.38rem}
+.sw{width:.72rem;height:.72rem;border-radius:50%;display:inline-block}
+.sw.bar2{border-radius:2px;width:.55rem;height:.85rem}
+.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:.9rem;margin:1.1rem 0}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:.9rem 1rem;min-width:0}
+.stage .n{font-family:var(--font-mono);font-size:.72rem;letter-spacing:.1em;color:var(--accent);font-weight:500}
+.stage h3{margin:.25rem 0 .3rem;font-size:.97rem}
+.stage p{font-size:.88rem;margin:.3rem 0;max-width:none}
+.eq{font-family:var(--font-mono);background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:5px;padding:.75rem .9rem;margin:1rem 0;font-size:.88rem;overflow-x:auto}
+.eq .lab{display:block;font-family:var(--font-body);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:.4rem}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--surface);margin:1.1rem 0}
+table{border-collapse:collapse;width:100%;font-size:.87rem;min-width:400px}
+th,td{text-align:left;padding:.55rem .75rem;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;background:var(--surface-2);white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+td.n{font-family:var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.note-box{background:var(--accent-soft);border:1px solid var(--line);border-radius:6px;padding:.9rem 1.05rem;margin:1.3rem 0;max-width:72ch}
+.note-box p{margin:.3rem 0}
+.foot{font-size:.8rem;color:var(--muted);margin-top:2rem;max-width:72ch}
+</style>
+
+<div class="wrap">
+  <p class="eyebrow">Fluorescence polarization &middot; live simulation</p>
+  <h1>How fluorescence polarization works</h1>
+  <p class="lede">Polarized light excites only the molecules that happen to be lined up with it. Each one then tumbles while it waits to emit. A small molecule tumbles far enough to forget which way it was pointing; a molecule stuck to something large does not. That difference is the whole measurement.</p>
+
+  <div class="bar">
+    <button class="btn" id="play" type="button">Pause</button>
+    <button class="btn ghost" id="reset" type="button">Reset counts</button>
+    <div class="ctl"><label for="speed">Speed</label><input id="speed" type="range" min="15" max="300" value="100"><output id="speedOut">1.0&times;</output></div>
+    <label class="chk"><input type="checkbox" id="follow"> Follow one molecule</label>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <div class="ptitle"><h3>Free aptamer</h3><span class="sub">small &middot; tumbles fast</span></div>
+      <canvas id="cFree" role="img" aria-label="Simulation of small free aptamer molecules being excited by vertically polarized light, tumbling quickly, and emitting photons that arrive about equally at the parallel and perpendicular detectors"></canvas>
+      <div class="readout">
+        <span class="big" id="mpFree">&mdash;</span><span class="unit">mP</span>
+        <span class="note" id="nFree"></span>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="ptitle"><h3>Aptamer bound to a VLP</h3><span class="sub">~10 MDa &middot; tumbles slowly</span></div>
+      <canvas id="cBound" role="img" aria-label="Simulation of aptamers attached to large virus-like particles, tumbling slowly, so most emitted photons arrive at the parallel detector"></canvas>
+      <div class="readout">
+        <span class="big" id="mpBound">&mdash;</span><span class="unit">mP</span>
+        <span class="note" id="nBound"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span><i class="sw" style="background:var(--dye)"></i>excited dye (glowing)</span>
+    <span><i class="sw" style="background:var(--dye-dim)"></i>dye in the ground state</span>
+    <span><i class="sw" style="background:var(--vlp);border:1px solid var(--line)"></i>VLP</span>
+    <span><i class="sw bar2" style="background:var(--par)"></i>photon reaching the parallel detector</span>
+    <span><i class="sw bar2" style="background:var(--perp)"></i>photon reaching the perpendicular detector</span>
+  </div>
+
+  <h2>What is happening, in four steps</h2>
+
+  <div class="stages">
+    <div class="stage">
+      <span class="n">01</span>
+      <h3>Polarized light selects</h3>
+      <p>The excitation light is polarized vertically. A molecule absorbs it in proportion to cos&sup2; of the angle between its own dipole and that direction, so the ones lined up vertically light up and the horizontal ones mostly do not.</p>
+      <p>This is called photoselection: the excited population starts out aligned, not random.</p>
+    </div>
+    <div class="stage">
+      <span class="n">02</span>
+      <h3>It tumbles while it waits</h3>
+      <p>The dye sits in the excited state for a few nanoseconds &mdash; about 4 ns for FAM. During that window Brownian motion rotates it.</p>
+      <p>How far it gets is set by its size. This step is the only place the molecule's mass enters the measurement.</p>
+    </div>
+    <div class="stage">
+      <span class="n">03</span>
+      <h3>It emits along its dipole</h3>
+      <p>When the photon leaves, it is polarized along whatever direction the molecule is pointing at that instant &mdash; not the direction it started in.</p>
+      <p>A molecule that barely moved emits close to vertical. One that tumbled far emits in any direction.</p>
+    </div>
+    <div class="stage">
+      <span class="n">04</span>
+      <h3>Two detectors count</h3>
+      <p>One detector has a vertical analyzer (parallel), the other horizontal (perpendicular). A photon polarized at angle &phi; passes the vertical one with probability cos&sup2;&phi;.</p>
+      <p>The ratio of the two counts is the polarization.</p>
+    </div>
+  </div>
+
+  <div class="eq">
+    <span class="lab">What the instrument reports</span>
+    mP = 1000 &times; (G &middot; I<sub>&#8741;</sub> &minus; I<sub>&perp;</sub>) &divide; (G &middot; I<sub>&#8741;</sub> + I<sub>&perp;</sub>)
+  </div>
+
+  <p>G corrects for the two detection paths not being equally sensitive. It shifts every value on a plate by the same amount, so it changes the numbers you quote but never whether a shift is there.</p>
+
+  <h2>Size is the only thing that differs between the two panels</h2>
+
+  <p>Both panels receive identical light and contain the same dye. The only difference is how fast the molecules rotate, and that is enough to move the reading from about 50 mP to about 275 mP.</p>
+
+  <div class="eq">
+    <span class="lab">Perrin equation</span>
+    r = r<sub>0</sub> &divide; (1 + &tau;/&theta;)
+    <br><br>r = anisotropy &middot; r<sub>0</sub> &asymp; 0.4 for fluorescein &middot; &tau; = fluorescence lifetime (~4 ns) &middot; &theta; = rotational correlation time
+  </div>
+
+  <p>When &theta; is much shorter than &tau; the molecule randomizes before emitting and r falls toward zero. When &theta; is much longer, r stays near r<sub>0</sub>. A free aptamer of about 13 kDa has &theta; of a fraction of a nanosecond; bound to a 10 MDa particle it is effectively frozen for the 4 ns that matter.</p>
+
+  <h2>Why this measures aptamer binding</h2>
+
+  <p>Only the aptamer carries a dye, so the instrument only ever reports on the aptamer. Adding VLP does not change how much light there is &mdash; it changes what fraction of the labelled aptamer is attached to something big.</p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>In the well</th><th>What the dye is attached to</th><th class="n">Reading</th></tr></thead>
+    <tbody>
+      <tr><td>Aptamer only</td><td>a ~13 kDa strand, tumbling freely</td><td class="n">~50 mP</td></tr>
+      <tr><td>Aptamer + enough VLP</td><td>a ~10 MDa particle</td><td class="n">~275 mP</td></tr>
+      <tr><td>Aptamer + some VLP</td><td>a mixture of both states</td><td class="n">in between</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>The reading in a partly bound well is the population average, so it lands between the two ends in proportion to the fraction bound. Titrating VLP and watching that average move from one end to the other is the binding curve, and the VLP concentration at the halfway point is the K<sub>d</sub>.</p>
+
+  <div class="note-box">
+    <p><strong>Why the reading does not depend on how much aptamer you add.</strong> Polarization is a ratio, and the fraction bound is set by the VLP concentration and the K<sub>d</sub>, not by the number of aptamer molecules present. Doubling the aptamer doubles both detector counts and leaves mP where it was.</p>
+  </div>
+
+  <p class="foot">The simulation is a two-dimensional cartoon of a three-dimensional process, and the time axis is slowed by roughly a billion-fold so single events are visible. The physics it does implement faithfully: cos&sup2; photoselection on excitation, a random walk in orientation during an exponentially distributed excited-state lifetime, emission along the dipole at that instant, and Malus's law at each analyzer. The tumbling rates were set so the two panels settle near 50 and 275 mP, close to the free and bound values measured for Buf-2 with norovirus VLPs. The detector bars add each photon's analyzer probability instead of a random draw, so the readout settles smoothly; the coloured streaks still show individual photons.</p>
+</div>
+
+<script>
+(function(){
+  var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var TAU = 15;                 // mean excited-state lifetime, frames
+  var SIG_FREE = 0.44;          // per-frame angular SD -> ~50 mP
+  var SIG_BOUND = 0.145;         // -> ~275 mP
+  var DECAY = 0.9995;           // moving window on the detector tallies
+
+  function css(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function gauss(){ var u = Math.max(Math.random(), 1e-9), v = Math.random();
+    return Math.sqrt(-2*Math.log(u)) * Math.cos(6.283185307*v); }
+
+  function makePanel(canvasId, sigma, bound){
+    var p = {
+      cv: document.getElementById(canvasId), sigma: sigma, bound: bound,
+      mols: [], vlps: [], photons: [], ghost: [], Ipar: 0, Iperp: 0, nPhot: 0, w: 0, h: 0, ctx: null, built: false
+    };
+    p.size = function(){
+      var d = window.devicePixelRatio || 1, r = p.cv.getBoundingClientRect();
+      var w = Math.max(r.width, 260), h = Math.round(w * 0.63);
+      p.cv.style.height = h + 'px';
+      p.cv.width = Math.round(w*d); p.cv.height = Math.round(h*d);
+      p.ctx = p.cv.getContext('2d'); p.ctx.setTransform(d,0,0,d,0,0);
+      p.w = w; p.h = h;
+      p.geom();
+    };
+    p.geom = function(){
+      p.cham = { x0: p.w*0.21, x1: p.w*0.70, y0: p.h*0.11, y1: p.h*0.86 };
+      p.det  = { x: p.w*0.775, w: p.w*0.085, gap: p.w*0.045, y0: p.h*0.14, y1: p.h*0.82 };
+      if(!p.built) p.build(); else p.clamp();
+    };
+    p.build = function(){
+      var c = p.cham, i;
+      p.mols = []; p.vlps = [];
+      if(!p.bound){
+        for(i=0;i<16;i++) p.mols.push({
+          x: c.x0 + Math.random()*(c.x1-c.x0), y: c.y0 + Math.random()*(c.y1-c.y0),
+          vx: (Math.random()-0.5)*0.55, vy: (Math.random()-0.5)*0.55,
+          phi: Math.random()*6.283, ex: false, life: 0, flash: 0, host: -1
+        });
+      } else {
+        for(i=0;i<5;i++){
+          var v = { x: c.x0 + 30 + Math.random()*(c.x1-c.x0-60), y: c.y0 + 28 + Math.random()*(c.y1-c.y0-56),
+                    vx: (Math.random()-0.5)*0.16, vy: (Math.random()-0.5)*0.16, R: 0, spin: Math.random()*6.283 };
+          p.vlps.push(v);
+          for(var k=0;k<3;k++) p.mols.push({ x:0, y:0, phi: Math.random()*6.283, ex:false, life:0, flash:0,
+                                             host: i, anchor: (k/3)*6.283 + Math.random()*0.7 });
+        }
+      }
+      p.ghost = [];
+      for(i=0;i<260;i++) p.ghost.push({ phi: Math.random()*6.283, ex: false, life: 0 });
+      p.built = true; p.clamp();
+    };
+    p.clamp = function(){
+      var c = p.cham, R = Math.max(12, Math.min(p.w*0.055, (c.y1-c.y0)*0.17));
+      p.R = R;
+      p.vlps.forEach(function(v){ v.R = R;
+        v.x = Math.max(c.x0+R+2, Math.min(c.x1-R-2, v.x));
+        v.y = Math.max(c.y0+R+2, Math.min(c.y1-R-2, v.y)); });
+      p.mols.forEach(function(m){ if(m.host<0){
+        m.x = Math.max(c.x0+6, Math.min(c.x1-6, m.x));
+        m.y = Math.max(c.y0+6, Math.min(c.y1-6, m.y)); } });
+    };
+    p.reset = function(){ p.Ipar = 0; p.Iperp = 0; p.nPhot = 0; p.photons = []; };
+
+    p.step = function(){
+      var c = p.cham, i, m, v;
+      // large particles drift and spin slowly
+      for(i=0;i<p.vlps.length;i++){ v = p.vlps[i];
+        v.x += v.vx; v.y += v.vy; v.spin += p.sigma*0.22*gauss();
+        if(v.x < c.x0+v.R || v.x > c.x1-v.R) v.vx *= -1;
+        if(v.y < c.y0+v.R || v.y > c.y1-v.R) v.vy *= -1;
+        v.x = Math.max(c.x0+v.R, Math.min(c.x1-v.R, v.x));
+        v.y = Math.max(c.y0+v.R, Math.min(c.y1-v.R, v.y));
+      }
+      for(i=0;i<p.mols.length;i++){
+        m = p.mols[i];
+        if(m.flash > 0) m.flash--;
+        if(m.host >= 0){
+          v = p.vlps[m.host];
+          var a = v.spin + m.anchor;
+          m.x = v.x + Math.cos(a)*(v.R+3); m.y = v.y + Math.sin(a)*(v.R+3);
+          m.phi += p.sigma*gauss();              // the dye's own slow reorientation
+        } else {
+          m.x += m.vx; m.y += m.vy;
+          m.vx += (Math.random()-0.5)*0.12; m.vy += (Math.random()-0.5)*0.12;
+          var sp = Math.hypot(m.vx, m.vy); if(sp > 0.8){ m.vx *= 0.8/sp; m.vy *= 0.8/sp; }
+          if(m.x < c.x0+6 || m.x > c.x1-6) m.vx *= -1;
+          if(m.y < c.y0+6 || m.y > c.y1-6) m.vy *= -1;
+          m.x = Math.max(c.x0+6, Math.min(c.x1-6, m.x));
+          m.y = Math.max(c.y0+6, Math.min(c.y1-6, m.y));
+          m.phi += p.sigma*gauss();
+        }
+        if(m.ex){
+          m.life--;
+          if(m.life <= 0){                       // emission
+            m.ex = false; m.flash = 9;
+            var cs = Math.cos(m.phi), par = (Math.random() < cs*cs);
+            // the tallies carry the analyzer probabilities rather than a coin flip, which removes shot noise
+            p.Ipar += cs*cs; p.Iperp += 1 - cs*cs;
+            p.nPhot++;
+            p.photons.push({ x: m.x, y: m.y, par: par, t: 0 });
+          }
+        } else if(Math.random() < 0.045){        // photoselection: cos^2 acceptance
+          var c2 = Math.cos(m.phi); 
+          if(Math.random() < c2*c2){ m.ex = true; m.life = Math.max(2, -TAU*Math.log(Math.max(Math.random(),1e-9))); }
+        }
+      }
+      // undrawn ensemble: same photoselection, tumbling and emission, tallied but not shown,
+      // so the readout is a good average instead of a few hundred noisy photons
+      for(i=0;i<p.ghost.length;i++){
+        var gm = p.ghost[i];
+        gm.phi += p.sigma*gauss();
+        if(gm.ex){
+          gm.life--;
+          if(gm.life <= 0){ gm.ex = false; var gc = Math.cos(gm.phi); p.Ipar += gc*gc; p.Iperp += 1 - gc*gc; }
+        } else if(Math.random() < 0.045){
+          var g2 = Math.cos(gm.phi);
+          if(Math.random() < g2*g2){ gm.ex = true; gm.life = Math.max(2, -TAU*Math.log(Math.max(Math.random(),1e-9))); }
+        }
+      }
+      p.Ipar *= DECAY; p.Iperp *= DECAY;
+      for(i = p.photons.length-1; i >= 0; i--){ p.photons[i].t++; if(p.photons[i].t > 26) p.photons.splice(i,1); }
+    };
+
+    p.draw = function(followIdx){
+      var x = p.ctx, w = p.w, h = p.h, c = p.cham, d = p.det, i, m, v;
+      x.clearRect(0,0,w,h);
+
+      // ---- excitation beam from the left, vertical polarization
+      var by0 = h*0.36, by1 = h*0.62;
+      var g = x.createLinearGradient(0, 0, c.x0, 0);
+      g.addColorStop(0, css('--beam')); g.addColorStop(1, 'rgba(127,212,222,0.12)');
+      x.fillStyle = g; x.globalAlpha = 0.55; x.fillRect(0, by0, c.x0, by1-by0); x.globalAlpha = 1;
+      x.strokeStyle = css('--beam'); x.lineWidth = 1.6;
+      for(i=0;i<4;i++){
+        var bx = w*0.035 + i*(c.x0-w*0.04)/4 + ((p.beamPhase||0) % 14);
+        if(bx > c.x0-3) continue;
+        x.beginPath(); x.moveTo(bx, by0+4); x.lineTo(bx, by1-4); x.stroke();
+      }
+      x.fillStyle = css('--muted'); x.font = '10.5px ' + css('--font-mono'); x.textAlign = 'left'; x.textBaseline = 'top';
+      x.fillText('polarized', 4, by0 - 26); x.fillText('excitation', 4, by0 - 14);
+
+      // ---- chamber
+      x.strokeStyle = css('--line'); x.lineWidth = 1.4;
+      x.beginPath(); x.rect(c.x0, c.y0, c.x1-c.x0, c.y1-c.y0); x.stroke();
+
+      // ---- VLPs
+      for(i=0;i<p.vlps.length;i++){ v = p.vlps[i];
+        x.beginPath(); x.arc(v.x, v.y, v.R, 0, 6.2832);
+        x.fillStyle = css('--vlp'); x.fill();
+        x.strokeStyle = css('--line'); x.lineWidth = 1; x.stroke();
+      }
+
+      // ---- molecules
+      for(i=0;i<p.mols.length;i++){
+        m = p.mols[i];
+        var dim = (followIdx >= 0 && i !== followIdx);
+        x.globalAlpha = dim ? 0.16 : 1;
+        var L = p.bound ? 13 : 15;
+        var dx = Math.cos(m.phi)*L, dy = Math.sin(m.phi)*L;
+        // the strand
+        x.strokeStyle = css('--muted'); x.lineWidth = dim ? 1.4 : 2;
+        x.beginPath(); x.moveTo(m.x - dx*0.5, m.y - dy*0.5); x.lineTo(m.x + dx*0.5, m.y + dy*0.5); x.stroke();
+        // the dye at one end
+        var ex = m.x + dx*0.5, ey = m.y + dy*0.5;
+        if(m.ex || m.flash > 0){
+          var glow = m.flash > 0 ? 1 : 0.8;
+          x.globalAlpha = (dim ? 0.2 : 1) * 0.3 * glow;
+          x.beginPath(); x.arc(ex, ey, 9, 0, 6.2832); x.fillStyle = css('--dye'); x.fill();
+          x.globalAlpha = dim ? 0.2 : 1;
+          x.beginPath(); x.arc(ex, ey, 4.4, 0, 6.2832); x.fillStyle = css('--dye'); x.fill();
+        } else {
+          x.beginPath(); x.arc(ex, ey, 3.4, 0, 6.2832); x.fillStyle = css('--dye-dim'); x.fill();
+        }
+        x.globalAlpha = 1;
+      }
+
+      // ---- photons travelling to their detector
+      for(i=0;i<p.photons.length;i++){
+        var ph = p.photons[i], f = ph.t/26;
+        var tx = d.x + (ph.par ? d.w*0.5 : d.w + d.gap + d.w*0.5);
+        var ty = ph.par ? d.y0 + (d.y1-d.y0)*0.25 : d.y0 + (d.y1-d.y0)*0.75;
+        var cx = ph.x + (tx-ph.x)*f, cy = ph.y + (ty-ph.y)*f;
+        x.globalAlpha = 0.85*(1-f*0.65);
+        x.strokeStyle = ph.par ? css('--par') : css('--perp'); x.lineWidth = 2;
+        x.beginPath(); x.moveTo(cx - (tx-ph.x)*0.05, cy - (ty-ph.y)*0.05); x.lineTo(cx, cy); x.stroke();
+        x.globalAlpha = 1;
+      }
+
+      // ---- detectors
+      var tot = Math.max(p.Ipar + p.Iperp, 1e-6), mx = Math.max(p.Ipar, p.Iperp, 1e-6);
+      [['par', p.Ipar, d.x, css('--par'), '∥'], ['perp', p.Iperp, d.x + d.w + d.gap, css('--perp'), '⊥']]
+      .forEach(function(row){
+        var bx = row[2], val = row[1], col = row[3];
+        var bh = (d.y1 - d.y0), fh = bh * Math.min(val/mx, 1);
+        x.strokeStyle = css('--line'); x.lineWidth = 1.2;
+        x.beginPath(); x.rect(bx, d.y0, d.w, bh); x.stroke();
+        x.fillStyle = col; x.globalAlpha = 0.85;
+        x.fillRect(bx+1.5, d.y1 - fh + 1.5, d.w-3, Math.max(fh-3, 0));
+        x.globalAlpha = 1;
+        x.fillStyle = col; x.font = '600 13px ' + css('--font-body');
+        x.textAlign = 'center'; x.textBaseline = 'bottom';
+        x.fillText(row[4], bx + d.w/2, d.y0 - 4);
+        x.fillStyle = css('--muted'); x.font = '10px ' + css('--font-mono'); x.textBaseline = 'top';
+        x.fillText(Math.round(100*val/tot) + '%', bx + d.w/2, d.y1 + 4);
+      });
+      x.fillStyle = css('--muted'); x.font = '10.5px ' + css('--font-mono');
+      x.textAlign = 'center'; x.textBaseline = 'top';
+      x.fillText('detectors', d.x + d.w + d.gap/2, d.y1 + 18);
+    };
+    p.mP = function(){
+      var t = p.Ipar + p.Iperp;
+      if(t < 40) return null;
+      return 1000*(p.Ipar - p.Iperp)/t;
+    };
+    return p;
+  }
+
+  var free = makePanel('cFree', SIG_FREE, false);
+  var bound = makePanel('cBound', SIG_BOUND, true);
+  var panels = [free, bound];
+
+  var playing = true, speed = 1, followOn = false;
+  var elPlay = document.getElementById('play'), elSpeed = document.getElementById('speed'),
+      elSpeedOut = document.getElementById('speedOut'), elFollow = document.getElementById('follow');
+
+  elPlay.addEventListener('click', function(){
+    playing = !playing; elPlay.textContent = playing ? 'Pause' : 'Play';
+  });
+  document.getElementById('reset').addEventListener('click', function(){ panels.forEach(function(p){ p.reset(); }); });
+  elSpeed.addEventListener('input', function(){
+    speed = (+elSpeed.value)/100; elSpeedOut.textContent = speed.toFixed(speed < 1 ? 2 : 1) + '×';
+  });
+  elFollow.addEventListener('change', function(){ followOn = elFollow.checked; });
+  elSpeedOut.textContent = '1.0×';
+
+  function readouts(){
+    [[free,'mpFree','nFree'],[bound,'mpBound','nBound']].forEach(function(r){
+      var v = r[0].mP();
+      document.getElementById(r[1]).textContent = v === null ? '—' : Math.round(v);
+      var tot = r[0].Ipar + r[0].Iperp;
+      document.getElementById(r[2]).textContent = tot < 40 ? 'collecting photons…'
+        : (r[0].bound ? 'most photons stay vertical' : 'photons split almost evenly');
+    });
+  }
+
+  var acc = 0;
+  function frame(){
+    if(playing){
+      acc += speed;
+      var n = Math.min(Math.floor(acc), 6); acc -= n;
+      for(var k=0;k<n;k++) panels.forEach(function(p){ p.beamPhase = (p.beamPhase||0) + 1.1; p.step(); });
+    }
+    var fi = followOn ? 0 : -1;
+    panels.forEach(function(p){ p.draw(fi); });
+    readouts();
+    requestAnimationFrame(frame);
+  }
+
+  function init(){
+    panels.forEach(function(p){ p.size(); for(var i=0;i<6000;i++) p.step(); p.photons = []; });
+    if(reduce){
+      // settle the statistics without animating, then hold a single frame
+      panels.forEach(function(p){ for(var i=0;i<4000;i++) p.step(); p.photons = []; p.draw(-1); });
+      readouts(); playing = false; elPlay.textContent = 'Play';
+      elPlay.addEventListener('click', function(){ if(playing) requestAnimationFrame(frame); }, { once: true });
+      return;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  var rz; window.addEventListener('resize', function(){
+    clearTimeout(rz); rz = setTimeout(function(){ panels.forEach(function(p){ p.size(); }); }, 120);
+  });
+  if(window.matchMedia){
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if(mq.addEventListener) mq.addEventListener('change', function(){ panels.forEach(function(p){ p.draw(followOn?0:-1); }); });
+  }
+  new MutationObserver(function(){ panels.forEach(function(p){ p.draw(followOn?0:-1); }); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ panels.forEach(function(p){ p.draw(-1); }); });
+  init();
+})();
+</script>
