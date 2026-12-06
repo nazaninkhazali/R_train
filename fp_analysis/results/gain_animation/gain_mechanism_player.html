@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gain explained</title>
+<style>
+:root{--bg:#f7f9fa;--fg:#16242b;--muted:#5a6b73;--line:#dde4e7;--accent:#0f6e7a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1518;--fg:#e6eef0;--muted:#9aacb3;--line:#27353b;--accent:#4fc3cf}}
+:root[data-theme="dark"]{--bg:#0e1518;--fg:#e6eef0;--muted:#9aacb3;--line:#27353b;--accent:#4fc3cf}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,"Helvetica Neue",Arial,"DejaVu Sans",sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:12px 16px 24px}
+canvas{display:block;width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:14px;margin-top:10px}
+button{font:500 15px inherit;font-family:inherit;padding:8px 18px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--bg);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{flex:1;accent-color:var(--accent);height:24px}
+output{font:14px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);min-width:92px;text-align:right}
+body.export .bar{display:none}
+body.export .wrap{padding:0;max-width:none}
+body.export canvas{border:0;border-radius:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <canvas id="c" width="1280" height="720" role="img" aria-label="Animation explaining the detector gain"></canvas>
+  <div class="bar">
+    <button id="play" type="button">Pause</button>
+    <input id="seek" type="range" min="0" max="46" step="0.01" value="0" aria-label="Position in the animation">
+    <output id="clock">0.0 / 46 s</output>
+  </div>
+</div>
+<script>
+(()=>{
+const W=1280,H=720,DUR=46;
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const qs=new URLSearchParams(location.search);
+if(qs.get('export'))document.body.classList.add('export');
+let themeName=qs.get('theme')||document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+const THEMES={
+ light:{bg:'#f7f9fa',surf:'#ffffff',surf2:'#eef3f5',fg:'#16242b',muted:'#5a6b73',line:'#c9d4d8',accent:'#0f6e7a',par:'#1f6fb2',perp:'#c2651b',g:'#7a4fb5',good:'#238a4b',bad:'#c0392b',dye:'#3fb84f',beam:'#7fd4de'},
+ dark:{bg:'#0e1518',surf:'#162026',surf2:'#1b272d',fg:'#e6eef0',muted:'#9aacb3',line:'#35464d',accent:'#4fc3cf',par:'#5fa8e0',perp:'#e0954f',g:'#b99af0',good:'#55d166',bad:'#ff7b6b',dye:'#55d166',beam:'#3d8791'}
+};
+let C=THEMES[themeName];
+const FONT='Inter,"Helvetica Neue",Arial,"DejaVu Sans",sans-serif',MONO='ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace';
+
+// ---------- helpers
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const lerp=(a,b,u)=>a+(b-a)*u;
+const ease=u=>{u=clamp(u);return u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2};
+const seg=(t,a,b)=>clamp((t-a)/(b-a));           // 0..1 progress between a and b
+const fract=x=>x-Math.floor(x);
+function txt(s,x,y,o={}){
+  ctx.save();ctx.globalAlpha*=o.a??1;
+  ctx.font=`${o.w||400} ${o.size||20}px ${o.mono?MONO:FONT}`;
+  ctx.fillStyle=o.color||C.fg;ctx.textAlign=o.align||'left';ctx.textBaseline=o.base||'alphabetic';
+  ctx.fillText(s,x,y);ctx.restore();
+}
+function rrect(x,y,w,h,r,fill,stroke,lw=1.5){
+  ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+  if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}
+}
+function line(x1,y1,x2,y2,col,lw=2,dash){ctx.save();ctx.strokeStyle=col;ctx.lineWidth=lw;if(dash)ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.restore()}
+function dot(x,y,r,col,a=1){ctx.save();ctx.globalAlpha*=a;ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.restore()}
+function arrowhead(x,y,ang,col,s=9){ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-s,-s*.5);ctx.lineTo(-s,s*.5);ctx.closePath();ctx.fill();ctx.restore()}
+function polSymbol(x,y,vertical,col){      // circle with a line = polarizer orientation
+  ctx.save();ctx.strokeStyle=col;ctx.lineWidth=2.4;ctx.fillStyle=C.surf;
+  ctx.beginPath();ctx.arc(x,y,17,0,7);ctx.fill();ctx.stroke();
+  ctx.beginPath();if(vertical){ctx.moveTo(x,y-11);ctx.lineTo(x,y+11)}else{ctx.moveTo(x-11,y);ctx.lineTo(x+11,y)}ctx.stroke();ctx.restore();
+}
+function fmt(v,d=1){return (Math.abs(v)<5e-10?0:v).toFixed(d).replace('-','−')}
+
+// ---------- PMT model (illustrative numbers)
+const NDYN=8, LIMIT=100;
+const delta=v=>lerp(2.5,4.0,v);              // secondary-emission ratio per dynode, rises with voltage
+const MULT=v=>Math.pow(delta(v),NDYN);       // electrons per photon
+const M07=MULT(0.7);
+
+const CAP=[
+ [0,5,['A photon strikes the photocathode and knocks out one electron.','One electron is far too small to measure.']],
+ [5,10,['Each dynode multiplies it: 1 becomes 3, then 9, then 27 … After 8 dynodes','one photon has become about 6,500 electrons: one pulse the detector can count.']],
+ [10,16,['The gain setting is the voltage across the dynodes. A higher voltage','knocks out more electrons at every stage (δ per dynode).']],
+ [16,22,['δ is raised to the 8th power, so a small voltage step changes the counts a lot.','Too low: the signal sinks into noise. Too high: the detector saturates.']],
+ [22,28,['mP is a ratio of the two channels, so the gain cancels out','— as long as both channels stay below the detector limit.']],
+ [28,34,['When the brighter channel reaches the limit it is clipped. The ratio collapses','and the mP falls, with no warning from the instrument.']],
+];
+function caption(t){
+  const c=CAP.find(c=>t>=c[0]&&t<c[1]);if(!c)return;
+  const a=Math.min(seg(t,c[0],c[0]+.5),1-seg(t,c[1]-.4,c[1]));
+  rrect(40,598,1200,96,12,C.surf,C.line);
+  ctx.save();ctx.globalAlpha=a;txt(c[2][0],64,636,{size:25,w:500});txt(c[2][1],64,672,{size:25,w:500});ctx.restore();
+}
+function titleBar(n,title,t,a,b){
+  const al=Math.min(seg(t,a,a+.6),1-seg(t,b-.5,b));
+  ctx.save();ctx.globalAlpha=al;dot(58,48,17,C.accent);txt(String(n),58,55,{size:20,w:700,color:C.bg,align:'center'});txt(title,88,57,{size:32,w:700});ctx.restore();
+}
+const fmtN=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');
+
+// ---------- scene 1/2 : the tube
+const PX0=110,PY=330;
+const DYN=[...Array(NDYN)].map((_,i)=>[190+i*62,i%2===0?236:424]);
+const PATH=[[PX0,PY],...DYN,[700,PY]];
+function pmt(t,front,v,showCounts,photon){
+  // body
+  rrect(70,150,690,360,26,C.surf,C.line,2);
+  // photon arriving
+  if(photon>0){const u=clamp(photon);const x=lerp(10,PX0,u);line(10,PY,x,PY,C.beam,4);dot(x,PY,6,C.fg)}
+  txt('photon',24,PY-22,{size:16,color:C.muted});
+  // photocathode, dynodes, anode
+  ctx.save();ctx.translate(PX0,PY);ctx.rotate(-.35);rrect(-6,-34,12,68,3,C.dye);ctx.restore();
+  txt('photocathode',PX0,PY+66,{size:15,color:C.muted,align:'center'});
+  DYN.forEach(([x,y],i)=>{ctx.save();ctx.translate(x,y);ctx.rotate(i%2===0?.4:-.4);rrect(-26,-6,52,12,3,C.perp);ctx.restore();txt(String(i+1),x,y+(i%2===0?-20:34),{size:15,color:C.muted,align:'center',w:600})});
+  rrect(694,PY-34,12,68,3,C.par);txt('anode',700,PY+66,{size:15,color:C.muted,align:'center'});
+  // electron flow along each segment
+  const d=delta(v);
+  for(let i=0;i<PATH.length-1;i++){
+    const [x1,y1]=PATH[i],[x2,y2]=PATH[i+1];
+    const prog=clamp(front-i);if(prog<=0)continue;
+    line(x1,y1,lerp(x1,x2,prog),lerp(y1,y2,prog),C.dye,1,[2,6]);
+    const n=Math.min(22,Math.max(1,Math.round(Math.pow(d,i))));
+    for(let k=0;k<n;k++){
+      const u=fract(t*.9+k/n+(k*.37));if(u>prog)continue;
+      const jx=Math.sin(k*12.9+i)*7,jy=Math.cos(k*7.7+i*2)*7;
+      dot(lerp(x1,x2,u)+jx*(i>0?1:0),lerp(y1,y2,u)+jy*(i>0?1:0),3.6,C.dye);
+    }
+    if(showCounts&&front>i){
+      const [lx,ly]=i===0?[PX0+40,PY-44]:i<=NDYN?[DYN[i-1][0],DYN[i-1][1]+(i%2===1?-50:62)]:[700,PY-60];
+    }
+  }
+  // counts of electrons per stage
+  if(showCounts){
+    for(let i=1;i<=NDYN;i++){if(front>i-.1){const [x,y]=DYN[i-1];const n=Math.pow(d,i);txt(fmtN(n),x,y+(i%2===1?-42:56),{size:i<5?17:15,w:700,color:C.dye,align:'center',a:ease(seg(front,i-.1,i+.3))})}}
+  }
+}
+function scene1(t){
+  titleBar(1,'How a photomultiplier makes a count',t,0,10);
+  const photon=seg(t,.4,1.8),front=lerp(0,NDYN+1,ease(seg(t,1.8,7)));
+  pmt(t,front,1/3,true,photon);
+  const f=ease(seg(t,7,8.4));
+  ctx.save();ctx.globalAlpha=f;rrect(790,236,440,180,12,C.surf,C.dye,2.4);
+  txt('one photon',814,276,{size:20,color:C.muted});
+  txt('≈ '+fmtN(Math.pow(delta(1/3),NDYN))+' electrons',814,322,{size:30,w:700,mono:true,color:C.dye});
+  txt('= 1 pulse at the anode',814,358,{size:22,w:600});
+  txt('the instrument counts the pulses',814,392,{size:16,color:C.muted});ctx.restore();
+  txt('illustrative numbers (δ = 3 per dynode, 8 dynodes)',70,540,{size:16,color:C.muted});
+}
+function scene2(t,tl){
+  titleBar(2,'Gain = the voltage across the dynodes',t,10,22);
+  const v=lerp(.2,.95,ease(seg(tl,1,10)));
+  pmt(t,NDYN+1,v,false,0);
+  // right panel: dial + log count bar
+  const px=790;rrect(px,116,440,420,12,C.surf,C.line);
+  txt('gain setting (voltage)',px+24,152,{size:18,color:C.muted});
+  const gx0=px+24,gx1=px+416,gy=182;line(gx0,gy,gx1,gy,C.line,6);line(gx0,gy,lerp(gx0,gx1,v),gy,C.g||C.accent,6);dot(lerp(gx0,gx1,v),gy,10,C.g||C.accent);
+  txt('low',gx0,gy+28,{size:14,color:C.muted});txt('high',gx1,gy+28,{size:14,color:C.muted,align:'right'});
+  txt('δ per dynode',px+24,250,{size:18,color:C.muted});txt(delta(v).toFixed(2),px+416,252,{size:30,w:700,mono:true,align:'right'});
+  txt('electrons per photon = δ⁸',px+24,300,{size:18,color:C.muted});txt(fmtN(MULT(v)),px+416,302,{size:30,w:700,mono:true,color:C.dye,align:'right'});
+  // counts bar (log)
+  const counts=0.45*MULT(v),floor=40,lim=1.0e4;
+  const lg=x=>(Math.log10(x)-1)/(5-1);                     // 10 .. 100000
+  const bx=px+24,bw=392,by=400;
+  txt('counts for the same sample (log scale)',px+24,350,{size:18,color:C.muted});
+  rrect(bx,by,bw,22,4,C.surf2,C.line);
+  const shown=Math.min(counts,lim);
+  rrect(bx,by,Math.max(2,bw*lg(shown)),22,4,counts>=lim?C.bad:C.accent);
+  line(bx+bw*lg(floor),by-10,bx+bw*lg(floor),by+32,C.muted,2,[3,3]);txt('noise floor',bx+bw*lg(floor),by+52,{size:14,color:C.muted,align:'center'});
+  line(bx+bw*lg(lim),by-10,bx+bw*lg(lim),by+32,C.bad,2,[3,3]);txt('detector limit',bx+bw*lg(lim),by+52,{size:14,color:C.bad,align:'center'});
+  txt(fmtN(shown)+(counts>=lim?'  clipped':''),px+416,by+84,{size:26,w:700,mono:true,color:counts>=lim?C.bad:C.fg,align:'right'});
+  txt('illustrative numbers',px+24,by+84,{size:14,color:C.muted});
+}
+function scene3(t,tl){
+  titleBar(3,'Gain cancels in mP, until a channel clips',t,22,34);
+  const v=lerp(.15,1,ease(seg(tl,1.2,10.5)));
+  const trueP=.6,trueS=.4;
+  const rawPar=trueP*MULT(v)/M07*95,rawPerp=trueS*MULT(v)/M07*95;
+  const par=Math.min(rawPar,LIMIT),perp=Math.min(rawPerp,LIMIT);
+  const mp=1000*(par-perp)/(par+perp);
+  const x0=120,wb=760;
+  txt('Same sample (true polarization 200 mP), gain raised step by step',x0,126,{size:20,w:600});
+  [['∥ channel',230,par,rawPar,C.par],['⊥ channel',350,perp,rawPerp,C.perp]].forEach(([lab,y,val,raw,col])=>{
+    txt(lab,x0,y-18,{size:20,w:700,color:col});
+    rrect(x0,y,wb,40,6,C.surf2,C.line);
+    rrect(x0,y,Math.max(2,wb*val/LIMIT),40,6,raw>=LIMIT?C.bad:col);
+    if(raw>=LIMIT)txt('CLIPPED',x0+wb-14,y+27,{size:18,w:700,color:C.bg,align:'right'});
+  });
+  line(x0+wb,206,x0+wb,404,C.bad,2.4,[5,5]);txt('detector limit',x0+wb,424,{size:16,color:C.bad,align:'right'});
+  // gain dial
+  txt('gain',x0,470,{size:18,color:C.muted});line(x0+60,466,x0+wb,466,C.line,6);line(x0+60,466,lerp(x0+60,x0+wb,v),466,C.accent,6);dot(lerp(x0+60,x0+wb,v),466,10,C.accent);
+  // readout
+  rrect(920,140,310,330,12,C.surf,C.line);
+  txt('mP read',944,184,{size:19,color:C.muted});
+  const bad=Math.abs(mp-200)>3;
+  txt(fmt(mp,0),1206,262,{size:72,w:700,mono:true,color:bad?C.bad:C.good,align:'right'});
+  txt('mP',1206,296,{size:22,color:C.muted,align:'right'});
+  txt('true value: 200 mP',944,356,{size:19,color:C.muted});
+  txt(bad?'wrong: ∥ clipped':'correct',944,396,{size:22,w:700,color:bad?C.bad:C.good});
+  txt('counts scale with gain,',944,432,{size:15,color:C.muted});txt('the ratio does not (while linear)',944,452,{size:15,color:C.muted});
+}
+function scene4(t,tl){
+  titleBar(4,'Setting the gain in practice',t,34,46);
+  const items=[
+   ['Set it manually and keep it','Auto gain moves between plates (yours drifted 176 to 191), so counts and G stop being comparable.'],
+   ['Size it on the brightest well','Free aptamer or fluorescein is usually the brightest; leave it comfortably below the detector limit.'],
+   ['Dim sample? More flashes, not more gain','Averaging more flashes lowers noise without pushing a channel towards clipping.'],
+   ['Changed the gain? Re-check G','Run the fluorescein wells again: G and linearity were only verified at the gain you used.'],
+  ];
+  items.forEach((it,i)=>{
+    const a=ease(seg(tl,.6+i*2,1.6+i*2)),y=112+i*108;
+    ctx.save();ctx.globalAlpha=a;ctx.translate(0,(1-a)*14);
+    rrect(60,y,1160,94,12,C.surf,C.line);dot(104,y+47,22,C.accent);txt(String(i+1),104,y+55,{size:24,w:700,color:C.bg,align:'center'});
+    txt(it[0],146,y+38,{size:26,w:700});txt(it[1],146,y+72,{size:19,color:C.muted});ctx.restore();
+  });
+  const f=ease(seg(tl,9,10.3));ctx.save();ctx.globalAlpha=f;
+  rrect(60,556,1160,100,12,C.surf2,C.accent,2);
+  txt('Gain changes the counts. It should never change the mP.',92,614,{size:28,w:700,color:C.accent});ctx.restore();
+}
+
+// ---------- master
+function draw(t){
+  t=clamp(t,0,DUR);
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
+  if(t<10)scene1(t);else if(t<22)scene2(t,t-10);else if(t<34)scene3(t,t-22);else scene4(t,t-34);
+  if(t<34)caption(t);
+  [10,22,34].forEach(b=>{const d=Math.abs(t-b);if(d<.25){ctx.save();ctx.globalAlpha=(1-d/.25)*.55;ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);ctx.restore()}});
+  ctx.fillStyle=C.line;ctx.fillRect(0,H-5,W,5);ctx.fillStyle=C.accent;ctx.fillRect(0,H-5,W*t/DUR,5);
+}
+window.drawAt=t=>draw(t);window.DURATION=DUR;
+window.setTheme=n=>{themeName=n;C=THEMES[n]};
+
+// ---------- player
+const play=document.getElementById('play'),seek=document.getElementById('seek'),clock=document.getElementById('clock');
+let playing=!qs.get('export'),t0=performance.now(),tt=0;
+function frame(now){
+  if(playing){tt+=(now-t0)/1000;if(tt>=DUR)tt=0}
+  t0=now;draw(tt);seek.value=tt;clock.textContent=tt.toFixed(1)+' / '+DUR+' s';
+  requestAnimationFrame(frame);
+}
+play.onclick=()=>{playing=!playing;play.textContent=playing?'Pause':'Play'};
+seek.oninput=()=>{tt=+seek.value;playing=false;play.textContent='Play'};
+if(!qs.get('export'))requestAnimationFrame(frame);else draw(0);
+})();
+</script>
+</body>
+</html>
