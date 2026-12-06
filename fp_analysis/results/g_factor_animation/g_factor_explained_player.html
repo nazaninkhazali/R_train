@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G-factor explained</title>
+<style>
+:root{--bg:#f7f9fa;--fg:#16242b;--muted:#5a6b73;--line:#dde4e7;--accent:#0f6e7a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1518;--fg:#e6eef0;--muted:#9aacb3;--line:#27353b;--accent:#4fc3cf}}
+:root[data-theme="dark"]{--bg:#0e1518;--fg:#e6eef0;--muted:#9aacb3;--line:#27353b;--accent:#4fc3cf}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,"Helvetica Neue",Arial,"DejaVu Sans",sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:12px 16px 24px}
+canvas{display:block;width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:14px;margin-top:10px}
+button{font:500 15px inherit;font-family:inherit;padding:8px 18px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--bg);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{flex:1;accent-color:var(--accent);height:24px}
+output{font:14px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);min-width:92px;text-align:right}
+body.export .bar{display:none}
+body.export .wrap{padding:0;max-width:none}
+body.export canvas{border:0;border-radius:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <canvas id="c" width="1280" height="720" role="img" aria-label="Animation explaining the G-factor in fluorescence polarization"></canvas>
+  <div class="bar">
+    <button id="play" type="button">Pause</button>
+    <input id="seek" type="range" min="0" max="82" step="0.01" value="0" aria-label="Position in the animation">
+    <output id="clock">0.0 / 82 s</output>
+  </div>
+</div>
+<script>
+(()=>{
+const W=1280,H=720,DUR=82;
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const qs=new URLSearchParams(location.search);
+if(qs.get('export'))document.body.classList.add('export');
+let themeName=qs.get('theme')||document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+const THEMES={
+ light:{bg:'#f7f9fa',surf:'#ffffff',surf2:'#eef3f5',fg:'#16242b',muted:'#5a6b73',line:'#c9d4d8',accent:'#0f6e7a',par:'#1f6fb2',perp:'#c2651b',g:'#7a4fb5',good:'#238a4b',bad:'#c0392b',dye:'#3fb84f',beam:'#7fd4de'},
+ dark:{bg:'#0e1518',surf:'#162026',surf2:'#1b272d',fg:'#e6eef0',muted:'#9aacb3',line:'#35464d',accent:'#4fc3cf',par:'#5fa8e0',perp:'#e0954f',g:'#b99af0',good:'#55d166',bad:'#ff7b6b',dye:'#55d166',beam:'#3d8791'}
+};
+let C=THEMES[themeName];
+const FONT='Inter,"Helvetica Neue",Arial,"DejaVu Sans",sans-serif',MONO='ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace';
+
+// ---------- helpers
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const lerp=(a,b,u)=>a+(b-a)*u;
+const ease=u=>{u=clamp(u);return u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2};
+const seg=(t,a,b)=>clamp((t-a)/(b-a));           // 0..1 progress between a and b
+const fract=x=>x-Math.floor(x);
+function txt(s,x,y,o={}){
+  ctx.save();ctx.globalAlpha*=o.a??1;
+  ctx.font=`${o.w||400} ${o.size||20}px ${o.mono?MONO:FONT}`;
+  ctx.fillStyle=o.color||C.fg;ctx.textAlign=o.align||'left';ctx.textBaseline=o.base||'alphabetic';
+  ctx.fillText(s,x,y);ctx.restore();
+}
+function rrect(x,y,w,h,r,fill,stroke,lw=1.5){
+  ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+  if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}
+}
+function line(x1,y1,x2,y2,col,lw=2,dash){ctx.save();ctx.strokeStyle=col;ctx.lineWidth=lw;if(dash)ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.restore()}
+function dot(x,y,r,col,a=1){ctx.save();ctx.globalAlpha*=a;ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.restore()}
+function arrowhead(x,y,ang,col,s=9){ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-s,-s*.5);ctx.lineTo(-s,s*.5);ctx.closePath();ctx.fill();ctx.restore()}
+function polSymbol(x,y,vertical,col){      // circle with a line = polarizer orientation
+  ctx.save();ctx.strokeStyle=col;ctx.lineWidth=2.4;ctx.fillStyle=C.surf;
+  ctx.beginPath();ctx.arc(x,y,17,0,7);ctx.fill();ctx.stroke();
+  ctx.beginPath();if(vertical){ctx.moveTo(x,y-11);ctx.lineTo(x,y+11)}else{ctx.moveTo(x-11,y);ctx.lineTo(x+11,y)}ctx.stroke();ctx.restore();
+}
+function fmt(v,d=1){return (Math.abs(v)<5e-10?0:v).toFixed(d).replace('-','−')}
+
+// ---------- physics used by the animation
+const G_TRUE=1.06;                 // the instrument's real polarization bias (sensitivity of ⊥ relative to ∥)
+const TRUE_PAR=1040.8, TRUE_PERP=1000;   // photons from free fluorescein, 20 mP
+const CONC=[0.2,0.4,0.8,1.7,2.3,3,3.5,4.5,5.5,7,14,28];
+const NOISE=[3,-4,2,-3,4,-2,3,-4,2,-3,2,-2];
+const BASE=50,WIN=230,KD=1.76;
+const pTrue=c=>(BASE+WIN*c/(KD+c))/1000;
+function reported(p,Gu){const par=(1+p)/2,perp=G_TRUE*(1-p)/2;return 1000*(Gu*par-perp)/(Gu*par+perp)}
+const curveMP=(c,Gu)=>reported(pTrue(c),Gu);
+function halfway(Gu){
+  const lo=curveMP(1e-6,Gu),hi=curveMP(1e6,Gu),mid=(lo+hi)/2;
+  let a=-6,b=6;for(let i=0;i<60;i++){const m=(a+b)/2;if(curveMP(Math.pow(10,m),Gu)<mid)a=m;else b=m}
+  return {base:curveMP(1e-6,Gu),top:hi,win:hi-lo,kd:Math.pow(10,(a+b)/2)};
+}
+
+// ---------- captions
+const CAP=[
+ [0,5.5,['Fluorescence polarization compares the light emitted in two directions:','parallel (∥) and perpendicular (⊥) to the excitation.']],
+ [5.5,11,['Free fluorescein tumbles fast, so its light is almost unpolarised: about 20 mP.','A perfect instrument would simply read that.']],
+ [11,17,['But real optics are not neutral. Mirrors, filters and the grating let one','polarization through a little more easily than the other.']],
+ [17,24,['Here the ⊥ channel is 6% more sensitive. The same fluorescein now reads','−9 mP, which is physically impossible. The instrument invented an error.']],
+ [24,32,['G is the correction factor. We multiply the ∥ counts by G','until the two channels are balanced again.']],
+ [32,40,['To calibrate, measure a sample whose mP is known (free fluorescein, 20 mP)','and solve for G. The dye concentration cancels in the ratio.']],
+ [40,45,['Now the real use: a binding curve, measured with the correct G.','']],
+ [45,51,['Use a G that is too low or too high and every well moves together:','about 5 mP for every 0.01 of G.']],
+ [51,56,['The whole curve slides up or down. Its window and its half-way','concentration (the Kd) barely change.']],
+ [56,62,['Two plates, same sample, but G typed as 1.033 on one and 1.062 on the other.','The free-aptamer baselines differ by about 14 mP.']],
+ [62,68,['So compare shifts and Kd between plates, never raw mP,','unless every plate was calculated with the same G.']],
+];
+function caption(t){
+  const c=CAP.find(c=>t>=c[0]&&t<c[1]);if(!c)return;
+  const a=Math.min(seg(t,c[0],c[0]+.5),1-seg(t,c[1]-.4,c[1]));
+  rrect(40,598,1200,96,12,C.surf,C.line);
+  ctx.save();ctx.globalAlpha=a;
+  txt(c[2][0],64,636,{size:25,w:500});txt(c[2][1],64,672,{size:25,w:500});ctx.restore();
+}
+function titleBar(n,title,t,a,b){
+  const al=Math.min(seg(t,a,a+.6),1-seg(t,b-.5,b));
+  ctx.save();ctx.globalAlpha=al;
+  dot(58,48,17,C.accent);txt(String(n),58,55,{size:20,w:700,color:C.bg,align:'center'});
+  txt(title,88,57,{size:32,w:700});ctx.restore();
+}
+
+// ---------- scenes 1-3: the optical set-up
+function bars(a,s){
+  // s: {tPar,tPerp,cPar,cPerp,gPar,showTrue,showCnt,showG,sPar,sPerp}
+  const X0=650,sc=2.0,v2x=v=>X0+(v-900)*sc;
+  txt('Photons at each channel',650,112,{size:20,w:600});
+  txt('(axis zoomed: starts at 900)',650,134,{size:16,color:C.muted});
+  [['∥ channel',212,C.par,s.tPar,s.cPar,s.gPar],['⊥ channel',432,C.perp,s.tPerp,s.cPerp,null]].forEach(([lab,y,col,tv,cv_,gv])=>{
+    txt(lab,650,y-44,{size:20,w:700,color:col,a});
+    line(X0,y-34,X0,y+34,C.line,1.5);
+    // really emitted
+    if(s.showTrue){
+      ctx.save();ctx.globalAlpha=a;rrect(X0,y-30,(tv-900)*sc,18,3,null,C.muted,1.8);ctx.setLineDash([]);ctx.restore();
+      txt(fmt(tv,1)+' emitted',v2x(tv)+10,y-16,{size:16,color:C.muted,a});
+    }
+    if(s.showCnt){
+      rrect(X0,y-8,(cv_-900)*sc,18,3,col);
+      txt(fmt(cv_,1)+' counted',v2x(cv_)+10,y+7,{size:16,w:600,color:col,a});
+    }
+    if(gv!==null&&s.showG>0){
+      ctx.save();ctx.globalAlpha=s.showG;rrect(X0,y+14,(gv-900)*sc,18,3,C.g);
+      txt(fmt(gv,1)+'  = G × counted ∥',v2x(gv)+10,y+29,{size:16,w:600,color:C.g});ctx.restore();
+    }
+  });
+}
+function setup(t,s){
+  const a=s.alpha??1;ctx.save();ctx.globalAlpha=a;
+  // excitation
+  line(50,315,176,315,C.beam,5);arrowhead(176,315,0,C.beam,14);
+  for(let i=0;i<4;i++){const u=fract(t*.6+i/4);dot(50+u*126,315,3.5,C.fg,Math.sin(Math.PI*u))}
+  polSymbol(112,315,true,C.fg);
+  txt('excitation,',112,268,{size:16,color:C.muted,align:'center'});txt('vertically polarised',112,288,{size:14,color:C.muted,align:'center'});
+  // sample tube
+  rrect(176,262,92,106,10,C.surf,C.dye,3);
+  for(let i=0;i<14;i++){const bx=190+(i%4)*21,by=280+Math.floor(i/4)*22;
+    dot(bx+Math.sin(t*3+i*1.7)*5,by+Math.cos(t*2.6+i*2.3)*5,4.5,C.dye)}
+  txt('free fluorescein',222,392,{size:17,color:C.muted,align:'center'});
+  // paths to detectors
+  const P=[[268,315,410,205,C.par],[268,315,410,425,C.perp]];
+  P.forEach(([x1,y1,x2,y2,col],k)=>{
+    line(x1,y1,x2,y2,col,1.6,[6,6]);
+    const n=8;for(let i=0;i<n;i++){const u=fract(t*.45+i/n);dot(lerp(x1,x2,u),lerp(y1,y2,u),4.2,col,Math.sin(Math.PI*u))}
+  });
+  // detector boxes
+  [[170,C.par,true,'∥ detector',s.sPar,false],[390,C.perp,false,'⊥ detector',s.sPerp,s.sensFlag]].forEach(([y,col,v,lab,sens,flag])=>{
+    rrect(410,y,176,70,10,C.surf,col,2.4);polSymbol(436,y+35,v,col);
+    txt(lab,462,y+30,{size:18,w:700,color:col});txt('sensitivity '+fmt(sens,2),462,y+53,{size:15,color:flag?C.bad:C.muted,w:flag?700:400});
+  });
+  ctx.restore();
+  bars(a,s);
+}
+function mpReadout(label,val,col,y=500,note){
+  txt(label,650,y,{size:20,color:C.muted});
+  txt(fmt(val,1)+' mP',1215,y+4,{size:38,w:700,color:col,align:'right',mono:true});
+  if(note)txt(note,650,y+30,{size:17,color:col,w:600});
+}
+
+function scene1(t){
+  titleBar(1,'What the instrument measures',t,0,11);
+  const u=ease(seg(t,1,3));
+  setup(t,{alpha:1,tPar:lerp(900,TRUE_PAR,u),tPerp:lerp(900,TRUE_PERP,u),cPar:0,cPerp:0,showTrue:true,showCnt:false,showG:0,sPar:1,sPerp:1});
+  const f=ease(seg(t,4,6));
+  ctx.save();ctx.globalAlpha=f;
+  txt('mP = 1000 × (∥ − ⊥) / (∥ + ⊥)',650,478,{size:22,mono:true,color:C.fg});
+  txt('= 1000 × (1040.8 − 1000) / (1040.8 + 1000)',650,512,{size:20,mono:true,color:C.muted});
+  ctx.restore();
+  const g=ease(seg(t,6.5,8));ctx.save();ctx.globalAlpha=g;mpReadout('ideal instrument reads',20.0,C.good,560);ctx.restore();
+}
+function scene2(t,tl){
+  titleBar(2,'The real instrument is biased',t,11,24);
+  const sPerp=lerp(1,G_TRUE,ease(seg(tl,2,7)));
+  const cPar=TRUE_PAR,cPerp=TRUE_PERP*sPerp;
+  const cnt=ease(seg(tl,1,2.5));
+  setup(t,{alpha:1,tPar:TRUE_PAR,tPerp:TRUE_PERP,cPar:lerp(900,cPar,cnt),cPerp:lerp(900,cPerp,cnt),showTrue:true,showCnt:true,showG:0,sPar:1,sPerp,sensFlag:tl>2.2});
+  const raw=1000*(cPar-cPerp)/(cPar+cPerp);
+  txt('mP = 1000 × (∥ − ⊥) / (∥ + ⊥)',650,478,{size:22,mono:true});
+  mpReadout('raw reading (no G)',raw,tl>6.5?C.bad:C.fg,530);
+  if(tl>7.5)txt('Real value is 20 mP: the ⊥ channel over-counts.',650,590-8,{size:18,color:C.bad,w:600,a:ease(seg(tl,7.5,8.5))});
+}
+function scene3(t,tl){
+  titleBar(3,'Calibrating G',t,24,40);
+  const cPar=TRUE_PAR,cPerp=TRUE_PERP*G_TRUE;
+  const sweep=ease(seg(tl,1.5,8));const Gd=lerp(1.0,G_TRUE,sweep);
+  const gPar=Gd*cPar;
+  setup(t,{alpha:1,tPar:TRUE_PAR,tPerp:TRUE_PERP,cPar,cPerp,showTrue:true,showCnt:true,showG:ease(seg(tl,1,2)),gPar,sPar:1,sPerp:G_TRUE,sensFlag:true});
+  const mp=1000*(gPar-cPerp)/(gPar+cPerp);
+  const eq=ease(seg(tl,9,10.5));
+  // slider area (fades out, equation fades in)
+  ctx.save();ctx.globalAlpha=1-eq;
+  txt('mP = 1000 × (G·∥ − ⊥) / (G·∥ + ⊥)',650,478,{size:22,mono:true});
+  mpReadout('reading with G = '+fmt(Gd,3),mp,Math.abs(mp-20)<.3?C.good:C.fg,528);
+  // gauge
+  const gx0=650,gx1=1215,gy=568;line(gx0,gy,gx1,gy,C.line,6);
+  const gx=lerp(gx0,gx1,(Gd-1)/0.1);dot(gx,gy,10,C.g);
+  txt('G = 1.00',gx0,gy+26,{size:15,color:C.muted});txt('1.10',gx1,gy+26,{size:15,color:C.muted,align:'right'});
+  ctx.restore();
+  ctx.save();ctx.globalAlpha=eq;
+  rrect(640,452,590,138,12,C.surf,C.g,2.4);
+  txt('Solve for G from the known 20 mP:',662,484,{size:19,color:C.muted});
+  txt('G = 1.0408 × ⊥ / ∥',662,520,{size:26,w:700,mono:true,color:C.g});
+  txt('= 1.0408 × 1060.0 / 1040.8 = 1.060',662,552,{size:20,mono:true});
+  txt('net counts, blank subtracted. 1.0408 = (1+0.02)/(1−0.02)',662,578,{size:15,color:C.muted});
+  ctx.restore();
+}
+
+// ---------- scenes 4-5: binding curves
+const CH={x:100,y:116,w:660,h:410,xmin:-1,xmax:3,ymin:0,ymax:320};
+const cx=c=>CH.x+(Math.log10(c)-CH.xmin)/(CH.xmax-CH.xmin)*CH.w;
+const cy=v=>CH.y+CH.h-(v-CH.ymin)/(CH.ymax-CH.ymin)*CH.h;
+function axes(){
+  rrect(CH.x,CH.y,CH.w,CH.h,4,C.surf,C.line);
+  for(let v=0;v<=300;v+=100){line(CH.x,cy(v),CH.x+CH.w,cy(v),C.line,1);txt(String(v),CH.x-10,cy(v)+5,{size:15,color:C.muted,align:'right'})}
+  [0.1,1,10,100,1000].forEach(c=>{line(cx(c),CH.y+CH.h,cx(c),CH.y+CH.h+6,C.muted,1.5);txt(String(c),cx(c),CH.y+CH.h+26,{size:15,color:C.muted,align:'center'})});
+  txt('VLP concentration (µg/mL)',CH.x+CH.w/2,CH.y+CH.h+52,{size:17,color:C.muted,align:'center'});
+  ctx.save();ctx.translate(46,CH.y+CH.h/2);ctx.rotate(-Math.PI/2);txt('polarization (mP)',0,0,{size:17,color:C.muted,align:'center'});ctx.restore();
+}
+function curve(Gu,col,o={}){
+  ctx.save();ctx.globalAlpha*=o.a??1;ctx.strokeStyle=col;ctx.lineWidth=o.lw||3.2;if(o.dash)ctx.setLineDash(o.dash);
+  ctx.beginPath();const n=140,lim=o.upto??1;
+  for(let i=0;i<=n*lim;i++){const lc=CH.xmin+(CH.xmax-CH.xmin)*i/n,c=Math.pow(10,lc);const x=cx(c),y=cy(curveMP(c,Gu));i?ctx.lineTo(x,y):ctx.moveTo(x,y)}
+  ctx.stroke();ctx.restore();
+  if(o.dots){CONC.forEach((c,i)=>{const v=reported(pTrue(c)+NOISE[i]/1000,Gu);dot(cx(c),cy(v),5.2,col,o.dotA??1)})}
+}
+function scene4(t,tl){
+  titleBar(4,'What a wrong G does to a binding curve',t,40,56);
+  axes();
+  const draw=ease(seg(tl,0.3,2.5));
+  const Gd=tl<5?G_TRUE:tl<8.5?lerp(G_TRUE,1.03,ease(seg(tl,5,8.5))):tl<12?lerp(1.03,1.09,ease(seg(tl,8.5,12))):lerp(1.09,G_TRUE,ease(seg(tl,12,14.5)));
+  curve(G_TRUE,C.muted,{dash:[8,7],lw:2,a:.9*draw});
+  curve(Gd,C.accent,{dots:true,upto:draw,dotA:draw});
+  const h=halfway(Gd);
+  const kx=cx(h.kd);line(kx,CH.y,kx,CH.y+CH.h,C.accent,1.6,[3,5]);
+  // right-hand panel
+  const px=800;
+  rrect(px,116,430,410,12,C.surf,C.line);
+  txt('G used in the calculation',px+24,154,{size:19,color:C.muted});
+  txt(fmt(Gd,3),px+24,206,{size:46,w:700,mono:true,color:C.g});
+  const gx0=px+24,gx1=px+406,gy=232;line(gx0,gy,gx1,gy,C.line,6);dot(lerp(gx0,gx1,(Gd-1.0)/0.1),gy,10,C.g);
+  line(lerp(gx0,gx1,.6),gy-12,lerp(gx0,gx1,.6),gy+12,C.good,2);txt('true',lerp(gx0,gx1,.6),gy+32,{size:14,color:C.good,align:'center'});
+  const rows=[['free-aptamer baseline',fmt(h.base,0)+' mP',C.fg],['window (top − baseline)',fmt(h.win,0)+' mP',C.fg],['half-way point (Kd)',fmt(h.kd,2)+' µg/mL',C.accent]];
+  rows.forEach((r,i)=>{const y=300+i*62;txt(r[0],px+24,y,{size:18,color:C.muted});txt(r[1],px+406,y+34,{size:30,w:700,mono:true,color:r[2],align:'right'})});
+  txt('dashed grey = curve with the correct G',px+24,505,{size:15,color:C.muted});
+}
+function scene5(t,tl){
+  titleBar(5,'Two plates with different G',t,56,68);
+  axes();
+  const GA=1.033,GB=1.062;
+  const a1=ease(seg(tl,0.3,2.5)),a2=ease(seg(tl,2.5,4.5));
+  curve(GB,C.par,{dots:true,upto:a1,dotA:a1});
+  curve(GA,C.perp,{dots:true,upto:a2,dotA:a2});
+  const hA=halfway(GA),hB=halfway(GB);
+  const ann=ease(seg(tl,5,7));
+  ctx.save();ctx.globalAlpha=ann;
+  // baseline bracket
+  const bx=cx(0.12);line(bx,cy(hA.base),bx,cy(hB.base),C.fg,2);arrowhead(bx,cy(hB.base),-Math.PI/2,C.fg,8);arrowhead(bx,cy(hA.base),Math.PI/2,C.fg,8);
+  txt('≈ '+fmt(hB.base-hA.base,0)+' mP',bx+14,(cy(hA.base)+cy(hB.base))/2+6,{size:18,w:700});
+  [[hA,C.perp],[hB,C.par]].forEach(([h,col])=>{line(cx(h.kd),CH.y+CH.h,cx(h.kd),cy((h.base+h.base+h.win)/2),col,1.8,[3,5]);dot(cx(h.kd),cy(h.base+h.win/2),6,col)});
+  ctx.restore();
+  const px=800;rrect(px,116,430,410,12,C.surf,C.line);
+  const items=[['Plate A  G = 1.033',C.perp,hA],['Plate B  G = 1.062',C.par,hB]];
+  items.forEach(([lab,col,h],i)=>{
+    const y=156+i*118;txt(lab,px+24,y,{size:20,w:700,color:col});
+    txt('baseline '+fmt(h.base,0)+' mP',px+24,y+34,{size:19,mono:true});
+    txt('window '+fmt(h.win,0)+' mP     Kd '+fmt(h.kd,2),px+24,y+64,{size:19,mono:true});
+  });
+  ctx.save();ctx.globalAlpha=ease(seg(tl,7,8.5));
+  txt('Baselines differ.',px+24,420,{size:21,w:700,color:C.bad});
+  txt('Windows and Kd agree.',px+24,452,{size:21,w:700,color:C.good});
+  txt('G offsets absolute mP, not the binding.',px+24,490,{size:16,color:C.muted});ctx.restore();
+}
+
+// ---------- scene 6: rules
+function scene6(t,tl){
+  titleBar(6,'Keeping G under control',t,68,82);
+  const items=[
+   ['Calibrate once','Fresh fluorescein, 5 nM in 10 mM NaOH, blank subtracted, fixed gain. G = 1.0408 × net ⊥ / net ∥.'],
+   ['One G for every plate you compare','Same G means the same absolute mP scale, from plate to plate and from day to day.'],
+   ['Fluorescein wells on every plate','They should read 20 ± 5 mP. If not, check the dye, the NaOH and the settings before trusting the plate.'],
+   ['Apply G once','The Tecan “Intensity” tables are already multiplied by G. Use the raw counts and apply your own G.'],
+  ];
+  items.forEach((it,i)=>{
+    const a=ease(seg(tl,.8+i*2.4,1.8+i*2.4)),y=118+i*112;
+    ctx.save();ctx.globalAlpha=a;ctx.translate(0,(1-a)*14);
+    rrect(60,y,1160,96,12,C.surf,C.line);dot(104,y+48,22,C.g);txt(String(i+1),104,y+56,{size:24,w:700,color:C.bg,align:'center'});
+    txt(it[0],146,y+38,{size:26,w:700});txt(it[1],146,y+72,{size:19,color:C.muted});
+    ctx.restore();
+  });
+  const f=ease(seg(tl,10.5,11.7));ctx.save();ctx.globalAlpha=f;
+  rrect(60,580,1160,100,12,C.surf2,C.g,2);
+  txt('G changes the absolute mP of every well by the same amount.',92,622,{size:24,w:700});
+  txt('It does not change the shape of the binding curve or the Kd.',92,658,{size:24,w:700,color:C.g});ctx.restore();
+}
+
+// ---------- master
+function draw(t){
+  t=clamp(t,0,DUR);
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
+  if(t<11)scene1(t);
+  else if(t<24)scene2(t,t-11);
+  else if(t<40)scene3(t,t-24);
+  else if(t<56)scene4(t,t-40);
+  else if(t<68)scene5(t,t-56);
+  else scene6(t,t-68);
+  if(t<68)caption(t);
+  // scene fade
+  [11,24,40,56,68].forEach(b=>{const d=Math.abs(t-b);if(d<.25){ctx.save();ctx.globalAlpha=(1-d/.25)*.55;ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);ctx.restore()}});
+  // progress line
+  ctx.fillStyle=C.line;ctx.fillRect(0,H-5,W,5);ctx.fillStyle=C.accent;ctx.fillRect(0,H-5,W*t/DUR,5);
+}
+window.drawAt=t=>draw(t);window.DURATION=DUR;
+window.setTheme=n=>{themeName=n;C=THEMES[n]};
+
+// ---------- player
+const play=document.getElementById('play'),seek=document.getElementById('seek'),clock=document.getElementById('clock');
+let playing=!qs.get('export'),t0=performance.now(),tt=0;
+function frame(now){
+  if(playing){tt+=(now-t0)/1000;if(tt>=DUR)tt=0}
+  t0=now;draw(tt);seek.value=tt;clock.textContent=tt.toFixed(1)+' / '+DUR+' s';
+  requestAnimationFrame(frame);
+}
+play.onclick=()=>{playing=!playing;play.textContent=playing?'Pause':'Play'};
+seek.oninput=()=>{tt=+seek.value;playing=false;play.textContent='Play'};
+if(!qs.get('export'))requestAnimationFrame(frame);else draw(0);
+})();
+</script>
+</body>
+</html>
