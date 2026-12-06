@@ -1,0 +1,352 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1170" width="1800" height="1170" font-family="Inter,Helvetica,Arial,'DejaVu Sans',sans-serif">
+<rect width="1800" height="1170" fill="#f7f9fa"/>
+<text x="50" y="62" font-size="38" font-weight="700" fill="#16242b">Standard FP plate map: what is pipetted into each well</text>
+<text x="50" y="98" font-size="22" fill="#5a6b73">Every well ends at 60 µL. Numbers inside the blue and orange wells are the final VLP concentration in µg/mL.</text>
+<rect x="58" y="128" width="762" height="534" rx="26" fill="#ffffff" stroke="#c9d4d8" stroke-width="2"/>
+<text x="120" y="160" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">1</text>
+<text x="177" y="160" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">2</text>
+<text x="234" y="160" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">3</text>
+<text x="291" y="160" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">4</text>
+<text x="348" y="160" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">5</text>
+<text x="405" y="160" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">6</text>
+<text x="462" y="160" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">7</text>
+<text x="519" y="160" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">8</text>
+<text x="576" y="160" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">9</text>
+<text x="633" y="160" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">10</text>
+<text x="690" y="160" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">11</text>
+<text x="747" y="160" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">12</text>
+<text x="80" y="197" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">A</text>
+<circle cx="120" cy="190" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="120" y="195" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">28</text>
+<circle cx="177" cy="190" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="177" y="195" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">28</text>
+<circle cx="234" cy="190" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="234" y="195" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">28</text>
+<circle cx="291" cy="190" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="291" y="195" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">14</text>
+<circle cx="348" cy="190" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="348" y="195" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">14</text>
+<circle cx="405" cy="190" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="405" y="195" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">14</text>
+<circle cx="462" cy="190" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="462" y="195" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">7</text>
+<circle cx="519" cy="190" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="519" y="195" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">7</text>
+<circle cx="576" cy="190" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="576" y="195" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">7</text>
+<circle cx="633" cy="190" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="633" y="195" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">5.5</text>
+<circle cx="690" cy="190" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="690" y="195" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">5.5</text>
+<circle cx="747" cy="190" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="747" y="195" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">5.5</text>
+<text x="80" y="254" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">B</text>
+<circle cx="120" cy="247" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="120" y="252" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">4.5</text>
+<circle cx="177" cy="247" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="177" y="252" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">4.5</text>
+<circle cx="234" cy="247" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="234" y="252" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">4.5</text>
+<circle cx="291" cy="247" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="291" y="252" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">3.5</text>
+<circle cx="348" cy="247" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="348" y="252" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">3.5</text>
+<circle cx="405" cy="247" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="405" y="252" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">3.5</text>
+<circle cx="462" cy="247" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="462" y="252" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+<circle cx="519" cy="247" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="519" y="252" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+<circle cx="576" cy="247" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="576" y="252" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+<circle cx="633" cy="247" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="633" y="252" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">2.3</text>
+<circle cx="690" cy="247" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="690" y="252" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">2.3</text>
+<circle cx="747" cy="247" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="747" y="252" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">2.3</text>
+<text x="80" y="311" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">C</text>
+<circle cx="120" cy="304" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="120" y="309" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">1.7</text>
+<circle cx="177" cy="304" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="177" y="309" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">1.7</text>
+<circle cx="234" cy="304" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="234" y="309" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">1.7</text>
+<circle cx="291" cy="304" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="291" y="309" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">0.8</text>
+<circle cx="348" cy="304" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="348" y="309" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">0.8</text>
+<circle cx="405" cy="304" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="405" y="309" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">0.8</text>
+<circle cx="462" cy="304" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="462" y="309" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">0.4</text>
+<circle cx="519" cy="304" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="519" y="309" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">0.4</text>
+<circle cx="576" cy="304" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="576" y="309" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">0.4</text>
+<circle cx="633" cy="304" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="633" y="309" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">0.2</text>
+<circle cx="690" cy="304" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="690" y="309" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">0.2</text>
+<circle cx="747" cy="304" r="24" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="747" y="309" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">0.2</text>
+<text x="80" y="368" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">D</text>
+<circle cx="120" cy="361" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="120" y="366" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">28</text>
+<circle cx="177" cy="361" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="177" y="366" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">28</text>
+<circle cx="234" cy="361" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="234" y="366" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">14</text>
+<circle cx="291" cy="361" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="291" y="366" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">14</text>
+<circle cx="348" cy="361" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="348" y="366" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">7</text>
+<circle cx="405" cy="361" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="405" y="366" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">7</text>
+<circle cx="462" cy="361" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="462" y="366" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">5.5</text>
+<circle cx="519" cy="361" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="519" y="366" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">5.5</text>
+<circle cx="576" cy="361" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="576" y="366" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">4.5</text>
+<circle cx="633" cy="361" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="633" y="366" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">4.5</text>
+<circle cx="690" cy="361" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="690" y="366" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">3.5</text>
+<circle cx="747" cy="361" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="747" y="366" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">3.5</text>
+<text x="80" y="425" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">E</text>
+<circle cx="120" cy="418" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="120" y="423" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">3</text>
+<circle cx="177" cy="418" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="177" y="423" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">3</text>
+<circle cx="234" cy="418" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="234" y="423" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">2.3</text>
+<circle cx="291" cy="418" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="291" y="423" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">2.3</text>
+<circle cx="348" cy="418" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="348" y="423" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">1.7</text>
+<circle cx="405" cy="418" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="405" y="423" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">1.7</text>
+<circle cx="462" cy="418" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="462" y="423" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">0.8</text>
+<circle cx="519" cy="418" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="519" y="423" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">0.8</text>
+<circle cx="576" cy="418" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="576" y="423" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">0.4</text>
+<circle cx="633" cy="418" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="633" y="423" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">0.4</text>
+<circle cx="690" cy="418" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="690" y="423" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">0.2</text>
+<circle cx="747" cy="418" r="24" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="747" y="423" font-size="15" font-weight="700" fill="#3a2410" text-anchor="middle">0.2</text>
+<text x="80" y="482" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">F</text>
+<circle cx="120" cy="475" r="24" fill="#f4d03f" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="120" y="480" font-size="13" font-weight="700" fill="#4a3d00" text-anchor="middle">FL</text>
+<circle cx="177" cy="475" r="24" fill="#f4d03f" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="177" y="480" font-size="13" font-weight="700" fill="#4a3d00" text-anchor="middle">FL</text>
+<circle cx="234" cy="475" r="24" fill="#f4d03f" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="234" y="480" font-size="13" font-weight="700" fill="#4a3d00" text-anchor="middle">FL</text>
+<circle cx="291" cy="475" r="24" fill="#fbeea0" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="291" y="480" font-size="13" font-weight="700" fill="#5a4d00" text-anchor="middle">NaOH</text>
+<circle cx="348" cy="475" r="24" fill="#fbeea0" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="348" y="480" font-size="13" font-weight="700" fill="#5a4d00" text-anchor="middle">NaOH</text>
+<circle cx="405" cy="475" r="24" fill="#fbeea0" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="405" y="480" font-size="13" font-weight="700" fill="#5a4d00" text-anchor="middle">NaOH</text>
+<circle cx="462" cy="475" r="24" fill="#e4e4e4" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="462" y="480" font-size="13" font-weight="700" fill="#333" text-anchor="middle">Buf</text>
+<circle cx="519" cy="475" r="24" fill="#e4e4e4" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="519" y="480" font-size="13" font-weight="700" fill="#333" text-anchor="middle">Buf</text>
+<circle cx="576" cy="475" r="24" fill="#e4e4e4" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="576" y="480" font-size="13" font-weight="700" fill="#333" text-anchor="middle">Buf</text>
+<circle cx="633" cy="475" r="24" fill="#7fbf6a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="633" y="480" font-size="13" font-weight="700" fill="#1d3d12" text-anchor="middle">Apt</text>
+<circle cx="690" cy="475" r="24" fill="#7fbf6a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="690" y="480" font-size="13" font-weight="700" fill="#1d3d12" text-anchor="middle">Apt</text>
+<circle cx="747" cy="475" r="24" fill="#7fbf6a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="747" y="480" font-size="13" font-weight="700" fill="#1d3d12" text-anchor="middle">Apt</text>
+<text x="80" y="539" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">G</text>
+<circle cx="120" cy="532" r="24" fill="#b5b5b5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="120" y="537" font-size="10.5" font-weight="700" fill="#222" text-anchor="middle">VLP buf</text>
+<circle cx="177" cy="532" r="24" fill="#b5b5b5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="177" y="537" font-size="10.5" font-weight="700" fill="#222" text-anchor="middle">VLP buf</text>
+<circle cx="234" cy="532" r="24" fill="#b5b5b5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="234" y="537" font-size="10.5" font-weight="700" fill="#222" text-anchor="middle">VLP buf</text>
+<circle cx="291" cy="532" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="348" cy="532" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="405" cy="532" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="462" cy="532" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="519" cy="532" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="576" cy="532" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="633" cy="532" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="690" cy="532" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="747" cy="532" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<text x="80" y="596" font-size="19" fill="#5a6b73" text-anchor="middle" font-weight="600">H</text>
+<circle cx="120" cy="589" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="177" cy="589" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="234" cy="589" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="291" cy="589" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="348" cy="589" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="405" cy="589" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="462" cy="589" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="519" cy="589" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="576" cy="589" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="633" cy="589" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="690" cy="589" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="747" cy="589" r="23" fill="#fff" stroke="#c9d4d8" stroke-width="1.6" stroke-dasharray="4 4"/>
+<rect x="93" y="163" width="168" height="54" rx="14" fill="none" stroke="#2f6fb5" stroke-opacity=".35" stroke-width="2"/>
+<rect x="264" y="163" width="168" height="54" rx="14" fill="none" stroke="#2f6fb5" stroke-opacity=".35" stroke-width="2"/>
+<rect x="435" y="163" width="168" height="54" rx="14" fill="none" stroke="#2f6fb5" stroke-opacity=".35" stroke-width="2"/>
+<rect x="606" y="163" width="168" height="54" rx="14" fill="none" stroke="#2f6fb5" stroke-opacity=".35" stroke-width="2"/>
+<rect x="93" y="220" width="168" height="54" rx="14" fill="none" stroke="#2f6fb5" stroke-opacity=".35" stroke-width="2"/>
+<rect x="264" y="220" width="168" height="54" rx="14" fill="none" stroke="#2f6fb5" stroke-opacity=".35" stroke-width="2"/>
+<rect x="435" y="220" width="168" height="54" rx="14" fill="none" stroke="#2f6fb5" stroke-opacity=".35" stroke-width="2"/>
+<rect x="606" y="220" width="168" height="54" rx="14" fill="none" stroke="#2f6fb5" stroke-opacity=".35" stroke-width="2"/>
+<rect x="93" y="277" width="168" height="54" rx="14" fill="none" stroke="#2f6fb5" stroke-opacity=".35" stroke-width="2"/>
+<rect x="264" y="277" width="168" height="54" rx="14" fill="none" stroke="#2f6fb5" stroke-opacity=".35" stroke-width="2"/>
+<rect x="435" y="277" width="168" height="54" rx="14" fill="none" stroke="#2f6fb5" stroke-opacity=".35" stroke-width="2"/>
+<rect x="606" y="277" width="168" height="54" rx="14" fill="none" stroke="#2f6fb5" stroke-opacity=".35" stroke-width="2"/>
+<rect x="93" y="334" width="111" height="54" rx="14" fill="none" stroke="#f0a05a" stroke-opacity=".6" stroke-width="2"/>
+<rect x="207" y="334" width="111" height="54" rx="14" fill="none" stroke="#f0a05a" stroke-opacity=".6" stroke-width="2"/>
+<rect x="321" y="334" width="111" height="54" rx="14" fill="none" stroke="#f0a05a" stroke-opacity=".6" stroke-width="2"/>
+<rect x="435" y="334" width="111" height="54" rx="14" fill="none" stroke="#f0a05a" stroke-opacity=".6" stroke-width="2"/>
+<rect x="549" y="334" width="111" height="54" rx="14" fill="none" stroke="#f0a05a" stroke-opacity=".6" stroke-width="2"/>
+<rect x="663" y="334" width="111" height="54" rx="14" fill="none" stroke="#f0a05a" stroke-opacity=".6" stroke-width="2"/>
+<rect x="93" y="391" width="111" height="54" rx="14" fill="none" stroke="#f0a05a" stroke-opacity=".6" stroke-width="2"/>
+<rect x="207" y="391" width="111" height="54" rx="14" fill="none" stroke="#f0a05a" stroke-opacity=".6" stroke-width="2"/>
+<rect x="321" y="391" width="111" height="54" rx="14" fill="none" stroke="#f0a05a" stroke-opacity=".6" stroke-width="2"/>
+<rect x="435" y="391" width="111" height="54" rx="14" fill="none" stroke="#f0a05a" stroke-opacity=".6" stroke-width="2"/>
+<rect x="549" y="391" width="111" height="54" rx="14" fill="none" stroke="#f0a05a" stroke-opacity=".6" stroke-width="2"/>
+<rect x="663" y="391" width="111" height="54" rx="14" fill="none" stroke="#f0a05a" stroke-opacity=".6" stroke-width="2"/>
+<text x="58" y="696" font-size="17" fill="#5a6b73">Outlines mark replicates: triplicate titration wells (blue), duplicate VLP-only controls (orange).</text>
+<text x="58" y="720" font-size="17" fill="#5a6b73">G4–G12 and row H are not used in this protocol.</text>
+<text x="58" y="746" font-size="19" font-weight="700" fill="#16242b">Assumptions</text>
+<text x="58" y="770" font-size="16" font-weight="400" fill="#5a6b73">• The 12 concentrations are final in-well values, so the tubes hold 2×:</text>
+<text x="58" y="794" font-size="16" font-weight="400" fill="#5a6b73">  equal volumes of 2× VLP and 2× aptamer give the final values.</text>
+<text x="58" y="818" font-size="16" font-weight="400" fill="#5a6b73">• The protocol says 20 µL VLP per titration well. Drawn as 30 µL so that</text>
+<text x="58" y="842" font-size="16" font-weight="400" fill="#5a6b73">  30 µL VLP + 30 µL aptamer (equal volumes) = 60 µL.</text>
+<text x="58" y="866" font-size="16" font-weight="400" fill="#5a6b73">• Fluorescein as written: 1 nM in 20 mM NaOH (calibration SOP: 5 nM in 10 mM).</text>
+<rect x="910" y="128" width="840" height="88" rx="14" fill="#ffffff" stroke="#c9d4d8" stroke-width="1.6"/>
+<circle cx="944" cy="172" r="19" fill="#2f6fb5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="974" y="158" font-size="21" font-weight="700" fill="#16242b">Titration well</text>
+<text x="974" y="181" font-size="16" fill="#5a6b73">A1–C12  ·  36 wells (12 groups × 3)</text>
+<text x="974" y="204" font-size="16" fill="#16242b" font-style="italic">Aptamer + VLP: gives the binding curve.</text>
+<rect x="1380" y="142" width="175.0" height="38" fill="#c9d4d8" stroke="#16242b" stroke-opacity=".45" stroke-width="1.4"/>
+<text x="1467.5" y="166" font-size="14" font-weight="700" fill="#16242b" text-anchor="middle">30 µL VLP</text>
+<rect x="1555.0" y="142" width="175.0" height="38" fill="#7fbf6a" stroke="#16242b" stroke-opacity=".45" stroke-width="1.4"/>
+<text x="1642.5" y="166" font-size="14" font-weight="700" fill="#16242b" text-anchor="middle">30 µL aptamer</text>
+<text x="1555.0" y="202" font-size="14" fill="#5a6b73" text-anchor="middle">= 60 µL per well  ·  VLP and aptamer both at 2×</text>
+<rect x="910" y="226" width="840" height="88" rx="14" fill="#ffffff" stroke="#c9d4d8" stroke-width="1.6"/>
+<circle cx="944" cy="270" r="19" fill="#f0a05a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="974" y="256" font-size="21" font-weight="700" fill="#16242b">VLP-only control</text>
+<text x="974" y="279" font-size="16" fill="#5a6b73">D1–E12  ·  24 wells (12 groups × 2)</text>
+<text x="974" y="302" font-size="16" fill="#16242b" font-style="italic">Blank: VLP scatter and background.</text>
+<rect x="1380" y="240" width="175.0" height="38" fill="#c9d4d8" stroke="#16242b" stroke-opacity=".45" stroke-width="1.4"/>
+<text x="1467.5" y="264" font-size="14" font-weight="700" fill="#16242b" text-anchor="middle">30 µL VLP</text>
+<rect x="1555.0" y="240" width="175.0" height="38" fill="#e4e4e4" stroke="#16242b" stroke-opacity=".45" stroke-width="1.4"/>
+<text x="1642.5" y="264" font-size="14" font-weight="700" fill="#16242b" text-anchor="middle">30 µL VLP buffer</text>
+<text x="1555.0" y="300" font-size="14" fill="#5a6b73" text-anchor="middle">= 60 µL per well  ·  VLP from the same tube as above</text>
+<rect x="910" y="324" width="840" height="88" rx="14" fill="#ffffff" stroke="#c9d4d8" stroke-width="1.6"/>
+<circle cx="944" cy="368" r="19" fill="#7fbf6a" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="974" y="354" font-size="21" font-weight="700" fill="#16242b">Aptamer alone</text>
+<text x="974" y="377" font-size="16" fill="#5a6b73">F10–F12  ·  3 wells</text>
+<text x="974" y="400" font-size="16" fill="#16242b" font-style="italic">Free aptamer: baseline of the curve.</text>
+<rect x="1380" y="338" width="175.0" height="38" fill="#7fbf6a" stroke="#16242b" stroke-opacity=".45" stroke-width="1.4"/>
+<text x="1467.5" y="362" font-size="14" font-weight="700" fill="#16242b" text-anchor="middle">30 µL aptamer</text>
+<rect x="1555.0" y="338" width="175.0" height="38" fill="#e4e4e4" stroke="#16242b" stroke-opacity=".45" stroke-width="1.4"/>
+<text x="1642.5" y="362" font-size="14" font-weight="700" fill="#16242b" text-anchor="middle">30 µL binding buffer</text>
+<text x="1555.0" y="398" font-size="14" fill="#5a6b73" text-anchor="middle">= 60 µL per well  ·  aptamer at 2×, folded</text>
+<rect x="910" y="422" width="840" height="88" rx="14" fill="#ffffff" stroke="#c9d4d8" stroke-width="1.6"/>
+<circle cx="944" cy="466" r="19" fill="#e4e4e4" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="974" y="452" font-size="21" font-weight="700" fill="#16242b">Aptamer-buffer blank</text>
+<text x="974" y="475" font-size="16" fill="#5a6b73">F7–F9  ·  3 wells</text>
+<text x="974" y="498" font-size="16" fill="#16242b" font-style="italic">Background for the aptamer-alone wells.</text>
+<rect x="1380" y="436" width="350.0" height="38" fill="#e4e4e4" stroke="#16242b" stroke-opacity=".45" stroke-width="1.4"/>
+<text x="1555.0" y="460" font-size="14" font-weight="700" fill="#16242b" text-anchor="middle">60 µL aptamer binding buffer</text>
+<text x="1555.0" y="496" font-size="14" fill="#5a6b73" text-anchor="middle">= 60 µL per well  ·  no aptamer</text>
+<rect x="910" y="520" width="840" height="88" rx="14" fill="#ffffff" stroke="#c9d4d8" stroke-width="1.6"/>
+<circle cx="944" cy="564" r="19" fill="#b5b5b5" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="974" y="550" font-size="21" font-weight="700" fill="#16242b">VLP-buffer blank</text>
+<text x="974" y="573" font-size="16" fill="#5a6b73">G1–G3  ·  3 wells</text>
+<text x="974" y="596" font-size="16" fill="#16242b" font-style="italic">Background for the VLP-only controls.</text>
+<rect x="1380" y="534" width="350.0" height="38" fill="#b5b5b5" stroke="#16242b" stroke-opacity=".45" stroke-width="1.4"/>
+<text x="1555.0" y="558" font-size="14" font-weight="700" fill="#16242b" text-anchor="middle">60 µL VLP buffer</text>
+<text x="1555.0" y="594" font-size="14" fill="#5a6b73" text-anchor="middle">= 60 µL per well  ·  buffer with BSA + Tween</text>
+<rect x="910" y="618" width="840" height="88" rx="14" fill="#ffffff" stroke="#c9d4d8" stroke-width="1.6"/>
+<circle cx="944" cy="662" r="19" fill="#f4d03f" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="974" y="648" font-size="21" font-weight="700" fill="#16242b">Fluorescein</text>
+<text x="974" y="671" font-size="16" fill="#5a6b73">F1–F3  ·  3 wells</text>
+<text x="974" y="694" font-size="16" fill="#16242b" font-style="italic">G check: must read 20 ± 5 mP.</text>
+<rect x="1380" y="632" width="350.0" height="38" fill="#f4d03f" stroke="#16242b" stroke-opacity=".45" stroke-width="1.4"/>
+<text x="1555.0" y="656" font-size="14" font-weight="700" fill="#16242b" text-anchor="middle">60 µL fluorescein</text>
+<text x="1555.0" y="692" font-size="14" fill="#5a6b73" text-anchor="middle">= 60 µL per well  ·  1 nM in 20 mM NaOH</text>
+<rect x="910" y="716" width="840" height="88" rx="14" fill="#ffffff" stroke="#c9d4d8" stroke-width="1.6"/>
+<circle cx="944" cy="760" r="19" fill="#fbeea0" stroke="#16242b" stroke-opacity=".35" stroke-width="1.4"/>
+<text x="974" y="746" font-size="21" font-weight="700" fill="#16242b">NaOH blank (for fluorescein)</text>
+<text x="974" y="769" font-size="16" fill="#5a6b73">F4–F6  ·  3 wells</text>
+<text x="974" y="792" font-size="16" fill="#16242b" font-style="italic">Background for the fluorescein wells.</text>
+<rect x="1380" y="730" width="350.0" height="38" fill="#fbeea0" stroke="#16242b" stroke-opacity=".45" stroke-width="1.4"/>
+<text x="1555.0" y="754" font-size="14" font-weight="700" fill="#16242b" text-anchor="middle">60 µL NaOH</text>
+<text x="1555.0" y="790" font-size="14" fill="#5a6b73" text-anchor="middle">= 60 µL per well  ·  20 mM, same bottle</text>
+<text x="50" y="915" font-size="26" font-weight="700" fill="#16242b">VLP tubes: one per concentration, about 160 µL each (3 × 30 + 2 × 30 = 150 µL used)</text>
+<rect x="50" y="937" width="277" height="84" rx="12" fill="#fff" stroke="#c9d4d8" stroke-width="1.6"/>
+<rect x="50" y="937" width="8" height="84" rx="4" fill="#2f6fb5"/>
+<text x="72" y="964" font-size="18" font-weight="700" fill="#16242b">Tube 1: 56 µg/mL (final 28)</text>
+<text x="72" y="989" font-size="16" fill="#2f6fb5" font-weight="600">titration A1–A3</text>
+<text x="72" y="1010" font-size="16" fill="#b0652a" font-weight="600">VLP-only control D1–D2</text>
+<rect x="334" y="937" width="277" height="84" rx="12" fill="#fff" stroke="#c9d4d8" stroke-width="1.6"/>
+<rect x="334" y="937" width="8" height="84" rx="4" fill="#2f6fb5"/>
+<text x="356" y="964" font-size="18" font-weight="700" fill="#16242b">Tube 2: 28 µg/mL (final 14)</text>
+<text x="356" y="989" font-size="16" fill="#2f6fb5" font-weight="600">titration A4–A6</text>
+<text x="356" y="1010" font-size="16" fill="#b0652a" font-weight="600">VLP-only control D3–D4</text>
+<rect x="618" y="937" width="277" height="84" rx="12" fill="#fff" stroke="#c9d4d8" stroke-width="1.6"/>
+<rect x="618" y="937" width="8" height="84" rx="4" fill="#2f6fb5"/>
+<text x="640" y="964" font-size="18" font-weight="700" fill="#16242b">Tube 3: 14 µg/mL (final 7)</text>
+<text x="640" y="989" font-size="16" fill="#2f6fb5" font-weight="600">titration A7–A9</text>
+<text x="640" y="1010" font-size="16" fill="#b0652a" font-weight="600">VLP-only control D5–D6</text>
+<rect x="902" y="937" width="277" height="84" rx="12" fill="#fff" stroke="#c9d4d8" stroke-width="1.6"/>
+<rect x="902" y="937" width="8" height="84" rx="4" fill="#2f6fb5"/>
+<text x="924" y="964" font-size="18" font-weight="700" fill="#16242b">Tube 4: 11 µg/mL (final 5.5)</text>
+<text x="924" y="989" font-size="16" fill="#2f6fb5" font-weight="600">titration A10–A12</text>
+<text x="924" y="1010" font-size="16" fill="#b0652a" font-weight="600">VLP-only control D7–D8</text>
+<rect x="1186" y="937" width="277" height="84" rx="12" fill="#fff" stroke="#c9d4d8" stroke-width="1.6"/>
+<rect x="1186" y="937" width="8" height="84" rx="4" fill="#2f6fb5"/>
+<text x="1208" y="964" font-size="18" font-weight="700" fill="#16242b">Tube 5: 9 µg/mL (final 4.5)</text>
+<text x="1208" y="989" font-size="16" fill="#2f6fb5" font-weight="600">titration B1–B3</text>
+<text x="1208" y="1010" font-size="16" fill="#b0652a" font-weight="600">VLP-only control D9–D10</text>
+<rect x="1470" y="937" width="277" height="84" rx="12" fill="#fff" stroke="#c9d4d8" stroke-width="1.6"/>
+<rect x="1470" y="937" width="8" height="84" rx="4" fill="#2f6fb5"/>
+<text x="1492" y="964" font-size="18" font-weight="700" fill="#16242b">Tube 6: 7 µg/mL (final 3.5)</text>
+<text x="1492" y="989" font-size="16" fill="#2f6fb5" font-weight="600">titration B4–B6</text>
+<text x="1492" y="1010" font-size="16" fill="#b0652a" font-weight="600">VLP-only control D11–D12</text>
+<rect x="50" y="1031" width="277" height="84" rx="12" fill="#fff" stroke="#c9d4d8" stroke-width="1.6"/>
+<rect x="50" y="1031" width="8" height="84" rx="4" fill="#2f6fb5"/>
+<text x="72" y="1058" font-size="18" font-weight="700" fill="#16242b">Tube 7: 6 µg/mL (final 3)</text>
+<text x="72" y="1083" font-size="16" fill="#2f6fb5" font-weight="600">titration B7–B9</text>
+<text x="72" y="1104" font-size="16" fill="#b0652a" font-weight="600">VLP-only control E1–E2</text>
+<rect x="334" y="1031" width="277" height="84" rx="12" fill="#fff" stroke="#c9d4d8" stroke-width="1.6"/>
+<rect x="334" y="1031" width="8" height="84" rx="4" fill="#2f6fb5"/>
+<text x="356" y="1058" font-size="18" font-weight="700" fill="#16242b">Tube 8: 4.6 µg/mL (final 2.3)</text>
+<text x="356" y="1083" font-size="16" fill="#2f6fb5" font-weight="600">titration B10–B12</text>
+<text x="356" y="1104" font-size="16" fill="#b0652a" font-weight="600">VLP-only control E3–E4</text>
+<rect x="618" y="1031" width="277" height="84" rx="12" fill="#fff" stroke="#c9d4d8" stroke-width="1.6"/>
+<rect x="618" y="1031" width="8" height="84" rx="4" fill="#2f6fb5"/>
+<text x="640" y="1058" font-size="18" font-weight="700" fill="#16242b">Tube 9: 3.4 µg/mL (final 1.7)</text>
+<text x="640" y="1083" font-size="16" fill="#2f6fb5" font-weight="600">titration C1–C3</text>
+<text x="640" y="1104" font-size="16" fill="#b0652a" font-weight="600">VLP-only control E5–E6</text>
+<rect x="902" y="1031" width="277" height="84" rx="12" fill="#fff" stroke="#c9d4d8" stroke-width="1.6"/>
+<rect x="902" y="1031" width="8" height="84" rx="4" fill="#2f6fb5"/>
+<text x="924" y="1058" font-size="18" font-weight="700" fill="#16242b">Tube 10: 1.6 µg/mL (final 0.8)</text>
+<text x="924" y="1083" font-size="16" fill="#2f6fb5" font-weight="600">titration C4–C6</text>
+<text x="924" y="1104" font-size="16" fill="#b0652a" font-weight="600">VLP-only control E7–E8</text>
+<rect x="1186" y="1031" width="277" height="84" rx="12" fill="#fff" stroke="#c9d4d8" stroke-width="1.6"/>
+<rect x="1186" y="1031" width="8" height="84" rx="4" fill="#2f6fb5"/>
+<text x="1208" y="1058" font-size="18" font-weight="700" fill="#16242b">Tube 11: 0.8 µg/mL (final 0.4)</text>
+<text x="1208" y="1083" font-size="16" fill="#2f6fb5" font-weight="600">titration C7–C9</text>
+<text x="1208" y="1104" font-size="16" fill="#b0652a" font-weight="600">VLP-only control E9–E10</text>
+<rect x="1470" y="1031" width="277" height="84" rx="12" fill="#fff" stroke="#c9d4d8" stroke-width="1.6"/>
+<rect x="1470" y="1031" width="8" height="84" rx="4" fill="#2f6fb5"/>
+<text x="1492" y="1058" font-size="18" font-weight="700" fill="#16242b">Tube 12: 0.4 µg/mL (final 0.2)</text>
+<text x="1492" y="1083" font-size="16" fill="#2f6fb5" font-weight="600">titration C10–C12</text>
+<text x="1492" y="1104" font-size="16" fill="#b0652a" font-weight="600">VLP-only control E11–E12</text>
+</svg>
