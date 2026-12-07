@@ -4,6 +4,7 @@ Per-well data are live formulas (blank, G, mP, outlier flag). K_d fits are compu
 and entered as values; the curves, residuals and SSE check are live formulas driven by those parameters."""
 import sys, numpy as np, xlsxwriter
 from compare_runs_core import *
+from chart_helpers import add_conc_labels
 from make_plate_template import strip_cached_values
 
 G0 = 1.062
@@ -185,6 +186,9 @@ for k, lv in enumerate(levels):
         mn.write_formula(r, c0 + 1, f'=IFERROR(AVERAGEIFS({D("L")},{crit}),"")', f1)
         mn.write_array_formula(r, c0 + 2, r, c0 + 2, f'{{=IFERROR(STDEV(IF(({D("A")}="{P["id"]}")*({D("C")}={role})*({D("D")}=$A{R})*({D("Q")}=1),{D("L")})),"")}}', f1)
         mn.write_formula(r, c0 + 3, f'=IF({pc(c0 + 1)}{R}="","",{pc(c0 + 1)}{R}-{pc(c0 + 1)}$5)', f1)
+mn.write(3, 22, 'x-axis label text (helper)', f_h); mn.write(3, 23, 'x-axis line y = 0 (helper)', f_h); mn.write(3, 24, 'x-axis line y = -50 (helper)', f_h); mn.set_column('W:Y', 14)
+for k in range(1, len(levels)):
+    R = 5 + k; mn.write_formula(4 + k, 22, f'=TEXT(A{R},"General")', f1); mn.write(4 + k, 23, 0, f0); mn.write(4 + k, 24, -50, f0)
 mn.write('A19', 'Row 5 (VLP = 0) is the aptamer alone (free aptamer): every shift is measured from it.', f_note)
 
 # ------------------------------------------------------------------ Curves
@@ -258,17 +262,20 @@ def chart_main(delta):
         col = PC[P['id']]; yc = (1 + NP + i) if delta else (1 + i)
         c.add_series({'name': P['id'] + (' fit' if fits[P['id']][0] == 'free' else ' (estimate)'), 'categories': ['Curves', GR0, 0, GR1, 0], 'values': ['Curves', GR0, yc, GR1, yc],
                       'marker': {'type': 'none'}, 'line': {'color': col, 'width': 2, 'dash_type': 'solid' if fits[P['id']][0] == 'free' else 'dash'}, 'smooth': False})
-    c.set_x_axis({'name': 'VLP concentration (µg/mL)', 'log_base': 10, 'min': 0.1, 'max': 100, 'major_gridlines': {'visible': True, 'line': {'color': 'E0E0E0'}}})
+    nser = len(PLATES) + sum(1 for P in PLATES if fits[P['id']][0] not in ('none', 'point'))
+    _del = add_conc_labels(c, 'Means', 5, len(levels) - 1, 0, 22, 24 if delta else 23, nser)
+    c.set_plotarea({'layout': {'x': 0.09, 'y': 0.10, 'width': 0.88, 'height': 0.56}})
+    c.set_x_axis({'name': 'VLP concentration (µg/mL): every amount measured is printed under the axis', 'label_position': 'none', 'name_layout': {'x': 0.2, 'y': 0.74}, 'log_base': 10, 'min': 0.1, 'max': 100, 'major_gridlines': {'visible': True, 'line': {'color': 'E0E0E0'}}})
     c.set_y_axis({'name': 'Shift of polarization above free aptamer (mP)' if delta else 'Polarization at the common G (mP)', 'min': -50 if delta else 0, 'max': 250 if delta else 300, 'major_unit': 50, 'major_gridlines': {'visible': True, 'line': {'color': 'E0E0E0'}}})
     c.set_title({'name': 'Shift above free aptamer, all plates (mean ± SD)' if delta else 'Polarization, all plates (mean ± SD)', 'name_font': {'size': 12}})
-    c.set_legend({'position': 'bottom'}); c.set_size({'width': 900, 'height': 460}); return c
+    c.set_legend({'position': 'bottom', 'delete_series': _del}); c.set_size({'width': 900, 'height': 520}); return c
 ch.set_column('A:A', 2)
 ch.write('B1', 'Charts: same G, same blank, same model for every plate', f_t)
-ch.insert_chart('B4', chart_main(False)); ch.insert_chart('B28', chart_main(True))
+ch.insert_chart('B4', chart_main(False)); ch.insert_chart('B32', chart_main(True))
 ch.merge_range('B2:P2', 'Dots = mean of the replicate wells, bars = SD; solid line = fitted curve (window fitted); dashed line = estimate with the assumed window (Beier). AP4-11 and AP17-4 (19 Nov) have no curve because no binding was detected. Diamond = AP4-11 in a separate experiment (26 Nov) at 70 µg/mL VLP, 2 wells; a single VLP amount cannot be fitted with a curve.', f_note); ch.set_row(1, 30)
-ch.merge_range('B27:P27', 'Chart 2 removes the plate-to-plate differences of the free aptamer (G, label, folding): every curve starts at 0. This is the fair comparison of binding.', f_note)
+ch.merge_range('B31:P31', 'Chart 2 removes the plate-to-plate differences of the free aptamer (G, label, folding): every curve starts at 0. This is the fair comparison of binding.', f_note)
 # K_d chart
-ch.merge_range('B52:P52', 'Chart 3: K_d per plate (µg/mL VLP, log scale). Full circle with bars = fitted K_d with 95% interval; triangle = lower limit only (no binding detected); light-blue circle or orange diamond = estimate with the assumed window (diamond: one VLP amount only).', f_note); ch.set_row(51, 30)
+ch.merge_range('B60:P60', 'Chart 3: K_d per plate (µg/mL VLP, log scale). Full circle with bars = fitted K_d with 95% interval; triangle = lower limit only (no binding detected); light-blue circle or orange diamond = estimate with the assumed window (diamond: one VLP amount only).', f_note); ch.set_row(59, 30)
 # helper table for chart 3 (x position, y values, bars)
 ft_.set_column('Q:V', 12)
 ft_.write(3, 16, 'Chart x', f_h); ft_.write(3, 17, 'Fitted K_d (µg/mL)', f_h); ft_.write(3, 18, 'Estimate K_d (µg/mL)', f_h); ft_.write(3, 19, 'Lower limit (µg/mL)', f_h); ft_.write(3, 20, 'Arrow length', f_h)
@@ -292,7 +299,7 @@ for i, P in enumerate(PLATES):
 kc.set_x_axis({'min': 0, 'max': 7, 'visible': False, 'major_gridlines': {'visible': False}})
 kc.set_y_axis({'name': 'K_d (µg/mL VLP)', 'log_base': 10, 'min': 0.1, 'max': 10000, 'major_gridlines': {'visible': True, 'line': {'color': 'E0E0E0'}}})
 kc.set_title({'name': 'K_d of every plate (µg/mL VLP, log scale)', 'name_font': {'size': 12}}); kc.set_legend({'none': True}); kc.set_size({'width': 900, 'height': 460})
-ch.insert_chart('B53', kc)
+ch.insert_chart('B61', kc)
 
 # ------------------------------------------------------------------ Sensitivity (values, from compare_runs_core)
 se.set_column('A:A', 18); se.set_column('B:Z', 12)

@@ -2,6 +2,7 @@
 Data: the 39 wells (36 titration + 3 aptamer-alone = 0 ug/mL) of the Buf-2 19 Nov example plate.
 Solver cannot run here, so J2:J4 hold the least-squares solution computed with scipy (what Solver converges to).
 usage: python3 make_manual_fit_workbook.py out.xlsx   (then strip cached values + recalc, see bottom)"""
+from chart_helpers import add_conc_labels
 import sys, openpyxl, numpy as np, xlsxwriter
 from scipy.optimize import least_squares
 sys.path.insert(0, '.')
@@ -88,15 +89,20 @@ for i, v in enumerate(pos):
     ws.write_formula(i + 1, 12, f'=AVERAGEIF($A$2:$A$40,L{R},$B$2:$B$40)', f_num1)
     ws.write_formula(i + 1, 13, f'=AVERAGEIF($A$2:$A$40,L{R},$E$2:$E$40)', f_num1)
 n = len(pos); assert n == 12
+ws.write(0, 14, 'x-axis label text (helper)', f_num1); ws.write(0, 15, 'x-axis line (helper)', f_num1)
+for i in range(n):
+    ws.write_formula(i + 1, 14, f'=TEXT(L{i + 2},"General")', f_num1); ws.write(i + 1, 15, 0, f_num1)
 ch = wb.add_chart({'type': 'scatter'})
 ch.add_series({'name': 'measured (mean of wells)', 'categories': ['Manual_fit', 1, 11, n, 11], 'values': ['Manual_fit', 1, 12, n, 12],
                'marker': {'type': 'circle', 'size': 7, 'fill': {'color': '1F4E79'}, 'border': {'color': '1F4E79'}}, 'line': {'none': True}})
 ch.add_series({'name': 'fit (one-site, depletion-aware)', 'categories': ['Manual_fit', 1, 11, n, 11], 'values': ['Manual_fit', 1, 13, n, 13],
                'marker': {'type': 'none'}, 'line': {'color': 'C00000', 'width': 2.25}, 'smooth': True})
-ch.set_x_axis({'name': 'VLP concentration (ug/mL)', 'log_base': 10, 'min': 0.1, 'max': 100, 'major_gridlines': {'visible': True, 'line': {'color': 'E0E0E0'}}})
+_del = add_conc_labels(ch, 'Manual_fit', 1, n, 11, 14, 15, 2)
+ch.set_x_axis({'name': 'VLP concentration (ug/mL): every amount measured is printed under the axis', 'label_position': 'none', 'name_layout': {'x': 0.17, 'y': 0.82}, 'log_base': 10, 'min': 0.1, 'max': 100, 'major_gridlines': {'visible': True, 'line': {'color': 'E0E0E0'}}})
 ch.set_y_axis({'name': 'Fluorescence polarization (mP)', 'min': 0, 'max': 300, 'major_gridlines': {'visible': True, 'line': {'color': 'E0E0E0'}}})
 ch.set_title({'name': 'Buf-2 binding curve (manual fit)', 'name_font': {'size': 12}})
-ch.set_legend({'position': 'bottom'}); ch.set_size({'width': 640, 'height': 380})
+ch.set_legend({'position': 'bottom', 'delete_series': _del}); ch.set_size({'width': 640, 'height': 420})
+ch.set_plotarea({'layout': {'x': 0.12, 'y': 0.12, 'width': 0.84, 'height': 0.60}})
 ws.insert_chart('I15', ch)
 ws.freeze_panes(1, 0)
 wb.close()

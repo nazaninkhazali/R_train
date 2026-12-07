@@ -1,5 +1,6 @@
 """Very simple one-sheet workbook: type mP vs VLP, run Solver, read Kd, see the curve.
 Example data: Buf-2 19 Nov plate (39 wells). usage: python3 make_simple_kd_workbook.py out.xlsx"""
+from chart_helpers import add_conc_labels
 import sys, openpyxl, numpy as np, xlsxwriter
 from scipy.optimize import least_squares
 from make_plate_template import strip_cached_values
@@ -91,14 +92,19 @@ for i in range(NC):
     ws.write_formula(f'L{r}', f'=IF(K{r}="","",AVERAGEIF($A${R0}:$A${R1},K{r},$B${R0}:$B${R1}))', calc)
     ws.write_formula(f'M{r}', f'=IF(K{r}="","",AVERAGEIF($A${R0}:$A${R1},K{r},$E${R0}:$E${R1}))', calc)
 ws.merge_range('K17:M20', 'Write each different VLP amount once in column K (smallest first, not 0: a log axis cannot show 0). Columns L and M then give the dots (measured) and the line (curve).', F(italic=True, font_size=9, text_wrap=True, valign='top', font_color='404040'))
+ws.write('N4', 'helper:\nlabel text\n(leave)', hd('EDEDED')); ws.write('O4', 'helper:\nx-axis line\n(leave)', hd('EDEDED'))
+for i in range(NC):
+    ws.write_formula(4 + i, 13, f'=IF(K{5 + i}="","",TEXT(K{5 + i},"General"))', F(font_color='808080', align='right')); ws.write(4 + i, 14, 0, F(font_color='808080', num_format='0'))
+ws.set_column('N:O', 11)
 ch = wb.add_chart({'type': 'scatter'})
 ch.add_series({'name': 'measured (average of wells)', 'categories': ['Kd_curve', 4, 10, 4 + NC - 1, 10], 'values': ['Kd_curve', 4, 11, 4 + NC - 1, 11],
                'marker': {'type': 'circle', 'size': 7, 'fill': {'color': '1F4E79'}, 'border': {'color': '1F4E79'}}, 'line': {'none': True}})
 ch.add_series({'name': 'curve (binding equation)', 'categories': ['Kd_curve', 4, 10, 4 + NC - 1, 10], 'values': ['Kd_curve', 4, 12, 4 + NC - 1, 12],
                'marker': {'type': 'none'}, 'line': {'color': 'C00000', 'width': 2.25}, 'smooth': True})
-ch.set_x_axis({'name': 'VLP concentration (µg/mL)', 'log_base': 10, 'min': 0.1, 'max': 100, 'major_gridlines': {'visible': True, 'line': {'color': 'E0E0E0'}}})
+_del = add_conc_labels(ch, 'Kd_curve', 4, NC, 10, 13, 14, 2)
+ch.set_x_axis({'name': 'VLP concentration (µg/mL): every amount measured is printed under the axis', 'label_position': 'none', 'name_layout': {'x': 0.17, 'y': 0.82}, 'log_base': 10, 'min': 0.1, 'max': 100, 'major_gridlines': {'visible': True, 'line': {'color': 'E0E0E0'}}})
 ch.set_y_axis({'name': 'Fluorescence polarization (mP)', 'min': 0, 'max': 300, 'major_gridlines': {'visible': True, 'line': {'color': 'E0E0E0'}}})
-ch.set_title({'name': 'Binding curve', 'name_font': {'size': 12}}); ch.set_legend({'position': 'bottom'}); ch.set_size({'width': 640, 'height': 380})
+ch.set_plotarea({'layout': {'x': 0.12, 'y': 0.12, 'width': 0.84, 'height': 0.60}}); ch.set_title({'name': 'Binding curve', 'name_font': {'size': 12}}); ch.set_legend({'position': 'bottom', 'delete_series': _del}); ch.set_size({'width': 640, 'height': 400})
 ws.insert_chart('H28', ch)
 ws.write('H27', 'Dots = measured. Line = curve with the Kd from Solver.', F(italic=True, font_size=9, font_color='404040'))
 ws.freeze_panes(4, 0); ws.set_landscape(); ws.set_paper(9); ws.fit_to_pages(1, 0)
