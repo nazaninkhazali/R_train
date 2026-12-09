@@ -18,7 +18,7 @@ rb, fg, fm = series('Beier 1 Dec'); rb = [[r[0], '1 Dec full titration', '10 nM 
 p, q = read_raw(UP + '61e21a59-Method_set_up_beier_and_ap4-11_20261126_170604.xlsx')
 bp = np.median([p[(4, c)] for c in range(5)]); bq = np.median([q[(4, c)] for c in range(5)])
 s = mp(p, q, [(6, 0), (6, 1)], bp, bq); f = mp(p, q, [(5, 0), (5, 1), (5, 2)], bp, bq); fg.append(f); sh, se = shift(s, f)
-rb.append([5.5, '26 Nov pre-test (separate experiment)', '5 nM aptamer, transparent plate', 2, sh, se])
+rb.append([5.5, '26 Nov pre-test (separate experiment)', '5 nM aptamer; method set to GRE96ft, no lid', 2, sh, se])
 data['Beier'] = (rb, fg)
 ra, fa, _ = series('AP17-4 19 Nov'); ra = [[r[0], '19 Nov full titration', '5 nM aptamer (assumed)'] + r[3:] for r in ra]
 data['AP17-4'] = (ra, fa)

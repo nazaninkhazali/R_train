@@ -25,7 +25,7 @@ p, q = plate('61e21a59-Method_set_up_beier_and_ap4-11_20261126_170604.xlsx')
 bp = np.median([p[(4, c)] for c in range(5)]); bq = np.median([q[(4, c)] for c in range(5)])
 f_cells = [(5, 3), (5, 4), (5, 5)]; s_cells = [(6, 2), (6, 3)]
 s70 = mp(p, q, s_cells, bp, bq); f70 = mp(p, q, f_cells, bp, bq); free_groups.append(f70); sh70, se70 = shift(s70, f70)
-rows.append((70, '26 Nov pre-test (separate experiment)', '5 nM aptamer, transparent plate', 2, sh70, se70))
+rows.append((70, '26 Nov pre-test (separate experiment)', '5 nM aptamer; method set to GRE96ft, no lid', 2, sh70, se70))
 df = sum(len(g) - 1 for g in free_groups); sd_pool = np.sqrt(sum(g.var(ddof=1) * (len(g) - 1) for g in free_groups) / df); NOISE = 2 * sd_pool
 rows.sort(key=lambda r: (r[0], r[1]))
 def assess(r):
@@ -56,7 +56,7 @@ for i, r in enumerate(rows):
 L = 7 + len(rows)
 ws.merge_range(L + 1, 0, L + 1, 11, 'Notes: shift = mean polarization of the wells with VLP minus the free aptamer on the same plate (same buffer), at one common G (1.062) with raw intensities blank-subtracted. '
                '% bound = shift ÷ window × 100 is an ESTIMATE: it assumes AP4-11 bound to a VLP polarizes like Buf-2 bound. Negative values are scatter around zero. Blue = values from the Tecan files; black = formulas. '
-               'The 70 µg/mL point is one pre-test (2 VLP wells, transparent plate) and needs repeating.', note); ws.set_row(L + 1, 52)
+               'The 70 µg/mL point is one pre-test (2 VLP wells; the method file lists plate GRE96ft and no lid, unlike all other runs) and needs repeating.', note); ws.set_row(L + 1, 52)
 w2 = wb.add_worksheet('Wells at 70 ug per mL'); w2.set_column('A:A', 30); w2.set_column('B:F', 14)
 w2.write('A1', 'AP4-11 at 70 µg/mL VLP, 26 Nov: individual wells', t)
 for j, x in enumerate(['Sample', 'Well', 'Polarization (mP)']): w2.write(2, j, x, h)
