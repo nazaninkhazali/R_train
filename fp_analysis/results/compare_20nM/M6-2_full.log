@@ -1,0 +1,34 @@
+File: 261f42ba-Method_M6-2_full_and_full_series_20261215_175839.xlsx 
+Header: gain 155 | Z 17982 um | mirror Dichroic 510 | G in file 1.052 | lid lifter Lid | 27.4 C
+Analysis: aptamer M6-2_full at 20 nM, common G = 1.052, VLP 1 ug/mL = 17.14 nM VP1
+Blank (median of 24 VLP-only wells): parallel 2231, perpendicular 1020
+Flagged / excluded wells: C5 
+
+================ RESULT ================
+ VLP_ug_mL VLP_nM_VP1 n    mP   SD shift brightness_vs_free percent_bound
+      28.0     479.92 3 96.29 3.95 26.48               0.82         11.87
+      14.0     239.96 3 86.37 1.67 16.57               0.88          7.42
+       7.0     119.98 3 76.32 1.65  6.52               0.91          2.92
+       5.5      94.27 3 74.86 0.44  5.06               0.91          2.27
+       4.5      77.13 3 75.12 3.69  5.31               1.02          2.38
+       3.5      59.99 3 69.18 3.04 -0.63               1.01         -0.28
+       3.0      51.42 3 71.54 5.66  1.73               1.05          0.78
+       2.3      39.42 3 72.14 0.80  2.34               0.98          1.05
+       1.7      29.14 3 66.41 1.80 -3.39               0.99         -1.52
+       0.8      13.71 2 66.47 3.06 -3.33               0.98         -1.49
+       0.4       6.86 3 65.49 3.57 -4.32               1.01         -1.93
+       0.2       3.43 3 63.59 3.55 -6.21               1.02         -2.78
+
+Free aptamer: 69.8 +/- 1.5 mP (n = 3)
+Shift at the two highest VLP amounts (28 and 14 ug/mL): +21.5 +/- 2.6 mP  (8.2 x its error)
+>>> Weak binding, no plateau
+>>> K_d is an ESTIMATE: 168 ug/mL = 2884 nM VP1 (95% 146 - 197 ug/mL), assuming a window of 223 mP; no plateau, so it is not a measurement.
+
+Checks:
+ - fluorescein: 8.4 mP at G = 1.052 (expect 20 +/- 5). The G giving 20 mP here would be 1.077; this moves absolute mP, not the shift or K_d.
+ - signal over blank (total intensity, samples / VLP-only): 22.1   (< 3 = noisy)
+ - brightness at the two highest VLP amounts vs free aptamer: 0.85 (about 0.7-0.9 is the usual VLP dimming)
+ - free aptamer SD 1.5 mP (want <= 5); ok
+ - aptamer 20 nM vs K_d 2884 nM: far below K_d, depletion is negligible
+
+Saved in /home/user/R_train/fp_analysis/results/compare_20nM : M6-2_full_20261215_175839_chart.png/.pdf, _by_VLP.csv, _wells.csv, _summary.csv 

@@ -1,0 +1,34 @@
+File: 5d75f51e-Method_set_up_smv_variable_full_series_20261214_215648.xlsx 
+Header: gain 155 | Z 17982 um | mirror Dichroic 510 | G in file 1.052 | lid lifter Lid | 24 C
+Analysis: aptamer SMV25_variable at 20 nM, common G = 1.052, VLP 1 ug/mL = 17.14 nM VP1
+Blank (median of 24 VLP-only wells): parallel 2340, perpendicular 1080
+Flagged / excluded wells: none 
+
+================ RESULT ================
+ VLP_ug_mL VLP_nM_VP1 n    mP   SD shift brightness_vs_free percent_bound
+      28.0     479.92 3 65.74 3.75 10.09               0.77          4.52
+      14.0     239.96 3 57.54 6.21  1.89               0.82          0.85
+       7.0     119.98 3 54.45 2.65 -1.19               0.87         -0.54
+       5.5      94.27 3 57.68 2.77  2.04               0.91          0.91
+       4.5      77.13 3 58.68 6.40  3.03               0.83          1.36
+       3.5      59.99 3 59.72 0.97  4.07               0.89          1.82
+       3.0      51.42 3 58.03 1.17  2.38               0.88          1.07
+       2.3      39.42 3 53.26 0.82 -2.39               0.90         -1.07
+       1.7      29.14 3 52.71 3.81 -2.94               0.87         -1.32
+       0.8      13.71 3 56.44 0.43  0.80               0.87          0.36
+       0.4       6.86 3 57.41 3.77  1.76               0.91          0.79
+       0.2       3.43 3 54.81 3.55 -0.84               0.94         -0.38
+
+Free aptamer: 55.6 +/- 6.6 mP (n = 3)
+Shift at the two highest VLP amounts (28 and 14 ug/mL): +6.0 +/- 4.6 mP  (1.3 x its error)
+>>> No binding detected
+>>> K_d is not measurable. With an assumed window of 223 mP the data exclude K_d below about 425 ug/mL (7278 nM VP1).
+
+Checks:
+ - fluorescein: 6.1 mP at G = 1.052 (expect 20 +/- 5). The G giving 20 mP here would be 1.082; this moves absolute mP, not the shift or K_d.
+ - signal over blank (total intensity, samples / VLP-only): 25.2   (< 3 = noisy)
+ - brightness at the two highest VLP amounts vs free aptamer: 0.79 (about 0.7-0.9 is the usual VLP dimming)
+ - free aptamer SD 6.6 mP (want <= 5); high: check pipetting / aggregates
+ - aptamer 20 nM vs K_d 11324 nM: far below K_d, depletion is negligible
+
+Saved in /home/user/R_train/fp_analysis/results/compare_20nM : SMV25_variable_20261214_215648_chart.png/.pdf, _by_VLP.csv, _wells.csv, _summary.csv 
