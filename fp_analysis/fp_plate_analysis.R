@@ -167,10 +167,10 @@ p <- ggplot() +
   annotate("rect", xmin = min(levels_u) / 2, xmax = max(levels_u) * 2, ymin = free_mP - 2 * free_sd, ymax = free_mP + 2 * free_sd, fill = "grey70", alpha = 0.35) +
   geom_hline(yintercept = free_mP, colour = "grey35", linetype = "dotted") +
   geom_point(data = wells[wells$use & wells$role == "S", ], aes(conc, mP), colour = "grey45", size = 1.8, alpha = 0.7) +
-  geom_point(data = wells[wells$flag & wells$role == "S", ], aes(conc, mP), colour = "#B22222", shape = 4, size = 2.6) +
   geom_errorbar(data = tab[!is.na(tab$SD), ], aes(VLP_ug_mL, ymin = mP - SD, ymax = mP + SD), width = 0.04, colour = "#1F4E79") +
   geom_line(data = tab, aes(VLP_ug_mL, mP), colour = "#1F4E79", linewidth = 0.9) +
-  geom_point(data = tab, aes(VLP_ug_mL, mP), colour = "#1F4E79", size = 2.6)
+  geom_point(data = tab, aes(VLP_ug_mL, mP), colour = "#1F4E79", size = 2.6) +
+  geom_point(data = wells[wells$flag & wells$role == "S", ], aes(conc, mP), colour = "#B22222", shape = 4, size = 3, stroke = 1.2)
 if (class != "No binding detected")
   p <- p + geom_line(data = curve, aes(conc, mP), colour = "#B22222", linetype = "longdash", linewidth = 0.8)
 p <- p +
