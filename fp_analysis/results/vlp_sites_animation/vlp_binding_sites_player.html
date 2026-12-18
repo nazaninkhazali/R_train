@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VLP binding sites animation</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#667;--card:#f3f5f8;--line:#d5dae2;--vlp:#cfd6e2;--vp1:#8b95a7;--site:#1f9d55;--apt:#e8590c;--bound:#c92a2a;--bar:#1f3a5f}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14171c;--fg:#e8eaed;--mut:#9aa3b2;--card:#1d222a;--line:#333b47;--vlp:#2b3342;--vp1:#6b768a;--site:#3ddc84;--apt:#ff8a4c;--bound:#ff6b6b;--bar:#7aa7e0}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 4px}
+p.sub{margin:0 0 12px;color:var(--mut)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.lbl{color:var(--mut);font-size:13px;width:100%;margin-top:6px}
+button{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
+button.on{background:var(--bar);color:#fff;border-color:var(--bar)}
+canvas{width:100%;height:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+.k{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.k b{display:block;font-size:22px}
+.k span{color:var(--mut);font-size:12px}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--bar);width:0}
+#msg{background:var(--card);border-left:4px solid var(--bar);padding:10px 12px;border-radius:6px;margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border:1px solid var(--line);padding:6px 8px;text-align:center}
+th:first-child,td:first-child{text-align:left}
+.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin:6px 0}
+.leg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Why 20 nM aptamer can look weaker than 5 nM</h1>
+<p class="sub">One VLP (big circle). Its surface is covered with VP1 subunits (grey dots). Only some can bind the aptamer (green rings). Orange = free aptamer, red = bound.</p>
+
+<div class="lbl">1. What is on the VLP surface?</div>
+<div class="row" id="modes">
+  <button data-m="1">Every VP1 is a site (what the fit assumes)</button>
+  <button data-m="2">Only a few usable sites</button>
+  <button data-m="3">Paired sites (multivalent)</button>
+</div>
+<div class="lbl">2. How much aptamer in the well?</div>
+<div class="row" id="ns">
+  <button data-n="5">5 nM</button>
+  <button data-n="10">10 nM</button>
+  <button data-n="20">20 nM</button>
+</div>
+
+<canvas id="cv" width="800" height="420"></canvas>
+<div class="leg">
+  <span><i style="background:var(--vp1)"></i>VP1 (cannot bind)</span>
+  <span><i style="background:var(--site);box-shadow:0 0 0 2px var(--site) inset;background:transparent;border:2px solid var(--site)"></i>usable site</span>
+  <span><i style="background:var(--apt)"></i>free aptamer</span>
+  <span><i style="background:var(--bound)"></i>bound aptamer</span>
+</div>
+
+<div class="grid">
+  <div class="k"><span>Aptamers bound</span><b id="kb">0</b></div>
+  <div class="k"><span>% of aptamer bound</span><b id="kp">0 %</b><div class="bar"><i id="bp"></i></div></div>
+  <div class="k"><span>Polarization (mP)</span><b id="km">50</b><div class="bar"><i id="bm"></i></div></div>
+</div>
+<div id="msg"></div>
+
+<div class="lbl">What you measured: % bound after about 15 s of each setting (fills in as you try them)</div>
+<table id="tb"><tr><th></th><th>5 nM</th><th>10 nM</th><th>20 nM</th></tr>
+<tr><td>Every VP1 is a site</td><td id="c1_5">–</td><td id="c1_10">–</td><td id="c1_20">–</td></tr>
+<tr><td>Few usable sites</td><td id="c2_5">–</td><td id="c2_10">–</td><td id="c2_20">–</td></tr>
+<tr><td>Paired sites</td><td id="c3_5">–</td><td id="c3_10">–</td><td id="c3_20">–</td></tr></table>
+<p class="sub" style="margin-top:8px">mP is a percentage readout: mP = 50 + 223 × (fraction of aptamer bound). Numbers of aptamers (5, 10, 20) are only a picture of 5, 10, 20 nM.</p>
+</div>
+
+<script>
+(function(){
+var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+var W=800,H=420,CX=400,CY=210,R=112,NV=60;
+var dpr=Math.min(window.devicePixelRatio||1,2);cv.width=W*dpr;cv.height=H*dpr;ctx.scale(dpr,dpr);
+var mode=2,N=20,sites=[],apt=[],fb=0,t=0,pairOf={};
+var MSG={
+1:"Every VP1 can bind (60 sites). Sites far outnumber aptamer, so almost all of it binds at 5, 10 or 20 nM. The curve is the same shape at all three, and K_d would not depend on the aptamer.",
+2:"Only 6 of the 60 VP1 can bind. At 5 nM the 6 sites cover most of the aptamer. At 20 nM the same 6 sites are shared by 4 times more aptamer, so the same number bound is a much smaller percentage (about 30 %). The mP shift falls, and the fitted K_d looks weaker.",
+3:"Sites come in pairs. An aptamer that catches both sites of a pair holds on tightly and uses up two sites, so fewer aptamers fit. With more aptamer, the percentage bound drops again."};
+function buildSites(){
+  sites=[];pairOf={};
+  var idx=[];
+  if(mode==1){for(var i=0;i<NV;i++)idx.push(i);}
+  else if(mode==2){for(var i=0;i<NV;i+=10)idx.push(i);}
+  else{for(var i=0;i<NV;i+=10){idx.push(i);idx.push(i+1);}}
+  idx.forEach(function(i){var a=2*Math.PI*i/NV-Math.PI/2;sites.push({i:i,a:a,x:CX+R*Math.cos(a),y:CY+R*Math.sin(a),occ:null});});
+  if(mode==3){for(var k=0;k<sites.length;k+=2){pairOf[k]=k+1;pairOf[k+1]=k;}}
+}
+function rndFree(){
+  var a=Math.random()*Math.PI*2,r=R+16+Math.random()*40;
+  return{x:CX+r*Math.cos(a),y:CY+r*Math.sin(a)};
+}
+function buildApt(){
+  apt=[];for(var k=0;k<N;k++){var p=rndFree();apt.push({x:p.x,y:p.y,s:-1,s2:-1});}
+}
+function reset(){t=0;fb=0;buildSites();buildApt();upd();}
+function release(a){
+  [a.s,a.s2].forEach(function(s){if(s>=0)sites[s].occ=null;});
+  var ang=Math.random()*Math.PI*2,p=R+45;
+  var s0=a.s>=0?sites[a.s].a:ang;
+  a.x=CX+(R+30)*Math.cos(s0+(Math.random()-.5)*.6);a.y=CY+(R+30)*Math.sin(s0+(Math.random()-.5)*.6);
+  a.s=-1;a.s2=-1;
+}
+function step(){
+  t+=1/60;
+  for(var sub=0;sub<2;sub++){
+  apt.forEach(function(a){
+    if(a.s<0){
+      a.x+=(Math.random()-.5)*8;a.y+=(Math.random()-.5)*8;
+      var d=Math.hypot(a.x-CX,a.y-CY);
+      if(d<R+14){var f=(R+14)/d;a.x=CX+(a.x-CX)*f;a.y=CY+(a.y-CY)*f;}
+      else if(d>R+58){var f2=(R+58)/d;a.x=CX+(a.x-CX)*f2;a.y=CY+(a.y-CY)*f2;}
+      for(var s=0;s<sites.length;s++){
+        if(sites[s].occ===null&&Math.hypot(a.x-sites[s].x,a.y-sites[s].y)<38&&Math.random()<0.6){
+          sites[s].occ=a;a.s=s;break;}
+      }
+    }else{
+      var koff=(mode==3)?(a.s2>=0?0.00015:0.006):0.0012;
+      if(mode==3&&a.s2<0){var p=pairOf[a.s];if(sites[p].occ===null&&Math.random()<0.03){sites[p].occ=a;a.s2=p;}}
+      if(Math.random()<koff)release(a);
+    }
+  });}
+  var nb=apt.filter(function(a){return a.s>=0;}).length;
+  fb+=(nb/N-fb)*0.012;
+  if(t>15){var el=document.getElementById('c'+mode+'_'+N);if(el)el.textContent=Math.round(fb*100)+' %';}
+  upd(nb);
+}
+function upd(nb){
+  if(nb===undefined)nb=0;
+  document.getElementById('kb').textContent=nb+' of '+N;
+  document.getElementById('kp').textContent=Math.round(fb*100)+' %';
+  document.getElementById('bp').style.width=(fb*100)+'%';
+  var mp=50+223*fb;
+  document.getElementById('km').textContent=Math.round(mp);
+  document.getElementById('bm').style.width=((mp-50)/223*100)+'%';
+}
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.beginPath();ctx.arc(CX,CY,R-8,0,7);ctx.fillStyle=css('--vlp');ctx.fill();
+  for(var i=0;i<NV;i++){var a=2*Math.PI*i/NV-Math.PI/2;
+    ctx.beginPath();ctx.arc(CX+R*Math.cos(a),CY+R*Math.sin(a),4.5,0,7);ctx.fillStyle=css('--vp1');ctx.fill();}
+  ctx.lineWidth=2.5;ctx.strokeStyle=css('--site');
+  sites.forEach(function(s){ctx.beginPath();ctx.arc(s.x,s.y,8.5,0,7);ctx.stroke();});
+  if(mode==3){ctx.lineWidth=1.5;for(var k=0;k<sites.length;k+=2){ctx.beginPath();ctx.moveTo(sites[k].x,sites[k].y);ctx.lineTo(sites[k+1].x,sites[k+1].y);ctx.stroke();}}
+  ctx.fillStyle=css('--mut');ctx.font='13px system-ui,sans-serif';ctx.textAlign='center';
+  ctx.fillText('VLP',CX,CY+4);
+  apt.forEach(function(a){
+    var bound=a.s>=0,x=a.x,y=a.y;
+    if(bound){
+      var s=sites[a.s],ux=Math.cos(s.a),uy=Math.sin(s.a);x=s.x+ux*13;y=s.y+uy*13;
+      ctx.strokeStyle=css('--bound');ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(x,y);ctx.stroke();
+      if(a.s2>=0){var s2=sites[a.s2];ctx.beginPath();ctx.moveTo(s2.x,s2.y);ctx.lineTo(x,y);ctx.stroke();}
+    }
+    ctx.beginPath();ctx.arc(x,y,6.5,0,7);ctx.fillStyle=bound?css('--bound'):css('--apt');ctx.fill();
+  });
+}
+function loop(){step();draw();requestAnimationFrame(loop);}
+function mark(){
+  [].forEach.call(document.querySelectorAll('#modes button'),function(b){b.classList.toggle('on',+b.dataset.m===mode);});
+  [].forEach.call(document.querySelectorAll('#ns button'),function(b){b.classList.toggle('on',+b.dataset.n===N);});
+  document.getElementById('msg').textContent=MSG[mode];
+}
+[].forEach.call(document.querySelectorAll('#modes button'),function(b){b.onclick=function(){mode=+b.dataset.m;mark();reset();};});
+[].forEach.call(document.querySelectorAll('#ns button'),function(b){b.onclick=function(){N=+b.dataset.n;mark();reset();};});
+window.__vlp={run:function(m,n,frames){mode=m;N=n;reset();for(var k=0;k<frames;k++)step();return fb;}};
+mark();reset();loop();
+})();
+</script>
+</body>
+</html>
