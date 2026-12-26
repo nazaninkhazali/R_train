@@ -493,10 +493,7 @@ for i, x in enumerate(XV):
         put(al, f"{CL(3+len(COLS))}{rw}", None, F(size=9), border=BOX)
 last_row = hdr_row + len(XV)
 
-put(al, f"A{last_row+2}", "Blank cells mean that VLP amount was not measured for that aptamer, not that the shift was zero.", NOTE)
-put(al, f"A{last_row+3}", "Beier was run at 10 nM aptamer and only up to 28 µg/mL; AP4-11 and AP17-4 were measured at 70 µg/mL only.", NOTE)
-put(al, f"A{last_row+4}", "No Kd is given: only Buf-2 approaches a plateau, so for every other aptamer the full window is unknown "
-                          "and a fitted Kd would rest on Buf-2's window rather than on its own data.", NOTE)
+put(al, f"A{last_row+2}", "Every aptamer on one pair of axes — the chart below:", H2)
 
 ch = ScatterChart()
 ch.title = "Shift above free aptamer against VLP concentration"
@@ -506,7 +503,7 @@ ch.y_axis.title = "Shift above free aptamer (mP)"
 ch.x_axis.scaling.logBase = 10
 ch.x_axis.scaling.min = 0.15
 ch.x_axis.scaling.max = 100
-ch.height, ch.width = 12, 23
+ch.height, ch.width = 15, 29
 ch.roundedCorners = False
 ch.x_axis.delete = False
 ch.y_axis.delete = False
@@ -528,7 +525,16 @@ for t in (ch.title, ch.x_axis.title, ch.y_axis.title):
     if t is not None: t.overlay = False
 ch.legend.position = "r"
 ch.legend.overlay = False
-al.add_chart(ch, f"A{last_row+7}")
+al.add_chart(ch, f"A{last_row+3}")
+
+# footnotes, below the chart
+fn = last_row + 34
+put(al, f"A{fn}",   "Blank cells mean that VLP amount was not measured for that aptamer, not that the shift was zero.", NOTE)
+put(al, f"A{fn+1}", "Beier was run at 10 nM aptamer and only up to 28 µg/mL; AP4-11 and AP17-4 were measured at 70 µg/mL only, "
+                    "so they appear as single markers with no line.", NOTE)
+put(al, f"A{fn+2}", "No Kd is given: only Buf-2 approaches a plateau, so for every other aptamer the full window is unknown "
+                    "and a fitted Kd would rest on Buf-2's window rather than on its own data.", NOTE)
+al.freeze_panes = "A6"
 
 wb.save(OUT)
 print("saved", OUT, "| sheets:", wb.sheetnames)
