@@ -73,6 +73,15 @@ for s_ in series:
         r = hi[name_map[s_["label"]]]
         s_["x"].append(70.0); s_["y"].append(float(r["shift"])); s_["e"].append(float(r["with_VLP_SD"]))
 
+# ---- 18 Dec "AP and Buf-2" plate: Buf-2 20 nM at 56 and 70 ug/mL (extends the curve), AP4-11 / AP17-4 20 nM at 70 ug/mL
+ap2 = {r["aptamer"]: r for r in csv.DictReader(open("results/High_VLP_AP_Buf2/high_VLP_summary.csv"))}
+for s_ in series:
+    if s_["label"] == "Buf-2, 20 nM (16 Dec)":
+        for key, xv in (("Buf-2 + 56", 56.0), ("Buf-2 + 70", 70.0)):
+            s_["x"].append(xv); s_["y"].append(float(ap2[key]["shift"])); s_["e"].append(float(ap2[key]["with_VLP_SD"]))
+single20 = [("AP4-11", "AP4-11 + 70", "AP4-11, 20 nM, one VLP amount (18 Dec)"),
+            ("AP17-4", "AP17-4 + 70", "AP17-4, 20 nM, one VLP amount (18 Dec)")]
+
 # ---- Beier pH plate (one VLP amount, 5.5 ug/mL, 20 nM) ----
 ph = list(csv.DictReader(open(glob.glob("results/Beier_pH/*_summary.csv")[0])))
 
@@ -92,6 +101,9 @@ for a in (ax, az):
                    capsize=2, alpha=0.95, zorder=3)
     a.errorbar([point70[0]], [point70[1]], yerr=[point70[2]], color=COL["AP4-11"], marker="s", ms=8,
                mfc=COL["AP4-11"], mec="white", capsize=2, zorder=4, ls="none")
+    for apt_, key_, _lab in single20:
+        a.errorbar([70.0 * (1.06 if apt_ == "AP17-4" else 1.0)], [float(ap2[key_]["shift"])], yerr=[float(ap2[key_]["shift_SE"])], color=COL[apt_], marker="^", ms=8,
+                   mfc=COL[apt_], mec="white", capsize=2, zorder=4, ls="none")
     for r in ph:
         a.errorbar([xs[r["pH"]]], [float(r["shift"])], yerr=[float(r["shift_SE"])], color=COL["Beier"], marker="D",
                    ms=7, mfc="white", mec=COL["Beier"], mew=1.6, capsize=2, ls="none", zorder=4)
@@ -105,6 +117,8 @@ for s in order:
                          mfc="white" if s["hollow"] else c, mec=c, mew=1.6, label=s["label"]))
 legend.append(Line2D([0], [0], color=COL["AP4-11"], marker="s", ms=8, ls="none",
                      label="AP4-11, 5 nM, one VLP amount (26 Nov)"))
+for apt_, key_, lab_ in single20:
+    legend.append(Line2D([0], [0], color=COL[apt_], marker="^", ms=8, ls="none", label=lab_))
 legend.append(Line2D([0], [0], color=COL["Beier"], marker="D", ms=7, mfc="white", mew=1.6, ls="none",
                      label="Beier, 20 nM, 5.5 µg/mL, pH 6 / 6.5 / 7 / 7.5\n(16 Dec, left to right)"))
 vlps = [0.2, 0.4, 0.8, 1.7, 2.3, 3, 3.5, 4.5, 5.5, 7, 14, 28, 70]
@@ -119,7 +133,7 @@ ax.legend(handles=legend, loc="upper left", bbox_to_anchor=(1.01, 1.0), frameon=
           labelcolor=INK, handlelength=3.2)
 fig.text(0.012, 0.008,
          "Colour = aptamer. Dashed = 5 nM aptamer, dotted = 10 nM, solid = 20 nM. Hollow markers = variable region only.\n"
-         "Bars = SD of the replicate wells (26 Nov point: SD of 2 wells; pH diamonds: SE of the shift). SMV25/M6-2 points at 70 µg/mL are the 18 Dec test.\n"
+         "Bars = SD of the replicate wells (26 Nov point: SD of 2 wells; pH diamonds: SE of the shift). The 56 and 70 µg/mL points are the 18 Dec tests (single-VLP points: SE).\n"
          "Each plate is measured from its own free aptamer; G does not change shifts. Plates are not strictly equal: aptamer concentration, gain, temperature and lid differ.\n"
          "No K_d shown: most curves do not reach a plateau, and Buf-2 at 5 nM and 20 nM disagree.",
          fontsize=7.5, color=MUTED, va="bottom")
