@@ -1,0 +1,473 @@
+#!/usr/bin/env python3
+"""Build the aptamer binding workbook: one sheet per aptamer (plate map + live
+calculations from the raw Spark counts) and a final sheet that accumulates every
+aptamer and draws the binding curves.
+
+Everything downstream of the two raw-count grids is a formula, so changing the G
+factor, the window or the aptamer concentration updates every number and the chart.
+
+Usage:  python3 make_aptamer_map_workbook.py [out.xlsx]
+"""
+import sys, re, openpyxl
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.utils import get_column_letter as CL
+from openpyxl.chart import ScatterChart, Reference, Series
+from openpyxl.chart.marker import Marker
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else "results/comparison/Aptamer_binding_maps_and_curves.xlsx"
+UP  = "/root/.claude/uploads/91b504f5-2674-5852-a1ef-8e73b2c457e3/"
+CMP = "results/comparison/FP_comparison_all_plates.xlsx"
+
+SERIES = [28, 14, 7, 5.5, 4.5, 3.5, 3, 2.3, 1.7, 0.8, 0.4, 0.2]   # ug/mL, 3 wells each, A1->C12
+BLANK_D = [28, 28, 14, 14, 7, 7, 5.5, 5.5, 4.5, 4.5, 3.5, 3.5]
+BLANK_E = [3, 3, 2.3, 2.3, 1.7, 1.7, 0.8, 0.8, 0.4, 0.4, 0.2, 0.2]
+
+# ---------------------------------------------------------------- read the plates
+def read_plate(fname):
+    """Return (grids, header) from a Spark export; grids['par'|'perp'][row] = 12 values."""
+    rows = [list(r) for r in openpyxl.load_workbook(fname, data_only=True).worksheets[0].iter_rows(values_only=True)]
+    g, hdr = {}, {}
+    for i, r in enumerate(rows):
+        if r[0] in ("Rawdata (parallel)", "Rawdata (perpendicular)"):
+            t = {}
+            for rr in rows[i + 1:i + 10]:
+                if rr[0] in list("ABCDEFGH"):
+                    t[rr[0]] = [rr[c] if isinstance(rr[c], (int, float)) else None for c in range(1, 13)]
+            g["par" if "parallel" in r[0] else "perp"] = t
+        if r[0] and isinstance(r[0], str):
+            for pat, lab in (("^Gain", "gain"), ("^Mirror", "mirror"), ("^G Factor", "G"),
+                             ("^Temperature", "temp"), ("^Date:", "date"), ("^Lid lifter", "lid")):
+                if re.search(pat, r[0]) and lab not in hdr:
+                    v = [x for x in r[1:] if x not in (None, "")]
+                    if v: hdr[lab] = v[0]
+    return g, hdr
+
+FULL = [("Buf-2",          "558f9c74-Method_Buf-2_full_series_with_20nM_aptamer_20261216_205252.xlsx", 20),
+        ("SMV25 full",     "5f0dd456-Method_smv_full_and_full_series_20261214_195116.xlsx",            20),
+        ("SMV25 variable", "5d75f51e-Method_set_up_smv_variable_full_series_20261214_215648.xlsx",     20),
+        ("M6-2 full",      "261f42ba-Method_M6-2_full_and_full_series_20261215_175839.xlsx",           20),
+        ("M6-2 variable",  "15adff15-Method_M6-2_variable_full_series_20261215_180613.xlsx",           20)]
+plates = {n: read_plate(UP + f) + (nM, f) for n, f, nM in FULL}
+
+hi_sm = read_plate(UP + "5fd8c761-Method_SMV_and_M6-2_20261218_194826.xlsx")
+hi_ap = read_plate(UP + "9d8d7f8a-Method_AP_and_Buf_20261218_195441.xlsx")
+
+# Beier 1 Dec: raw counts kept in the comparison workbook's Data sheet
+_ws = openpyxl.load_workbook(CMP, data_only=True)["Data"]
+beier_wells = {r[1]: (r[4], r[5]) for r in _ws.iter_rows(min_row=2, values_only=True) if r[0] == "Beier 1 Dec"}
+
+# ---------------------------------------------------------------- styling
+AR   = "Arial"
+def F(**k): return Font(name=AR, **k)
+TITLE   = F(bold=True, size=14, color="1F4E79")
+H2      = F(bold=True, size=11, color="1F4E79")
+HEAD    = F(bold=True, size=9, color="FFFFFF")
+BODY    = F(size=10)
+SMALL   = F(size=9, color="505050")
+NOTE    = Font(name=AR, size=9, italic=True, color="505050")
+INPUTF  = F(size=10, color="0000FF", bold=True)
+HFILL   = PatternFill("solid", fgColor="1F4E79")
+INFILL  = PatternFill("solid", fgColor="FFF2CC")
+MAPFILL = {"S": "DDEBF7", "B": "F2F2F2", "A": "FCE4D6", "F": "E2EFDA",
+           "FB": "EDEDED", "AB": "EDEDED", "VB": "EDEDED", "": "FFFFFF"}
+THIN    = Side(style="thin", color="BFBFBF")
+BOX     = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
+
+def put(ws, cell, val, font=BODY, fmt=None, fill=None, align=None, border=None):
+    c = ws[cell]; c.value = val; c.font = font
+    if fmt: c.number_format = fmt
+    if fill: c.fill = fill
+    if align: c.alignment = Alignment(horizontal=align, vertical="center")
+    if border: c.border = border
+    return c
+
+def grid_block(ws, top, title, data, fmt="0", fill_by=None):
+    """8x12 plate grid starting at `top` (col A = row letters, cols B..M = 1..12)."""
+    put(ws, f"A{top}", title, H2)
+    for j in range(12):
+        put(ws, f"{CL(2+j)}{top+1}", j + 1, HEAD, fill=HFILL, align="center", border=BOX)
+    put(ws, f"A{top+1}", "", HEAD, fill=HFILL, border=BOX)
+    for i, R in enumerate("ABCDEFGH"):
+        put(ws, f"A{top+2+i}", R, F(bold=True, size=9), align="center", border=BOX)
+        for j in range(12):
+            v = data.get(R, [None]*12)[j]
+            f = PatternFill("solid", fgColor=fill_by[R][j]) if fill_by else None
+            put(ws, f"{CL(2+j)}{top+2+i}", v, F(size=9), fmt=fmt, fill=f, align="center", border=BOX)
+    return top + 10          # first free row after the block
+
+wb = Workbook(); wb.remove(wb.active)
+
+# ================================================================= Read me
+rm = wb.create_sheet("Read me")
+rm.sheet_view.showGridLines = False
+rm.column_dimensions["A"].width = 34
+rm.column_dimensions["B"].width = 14
+for c in "CDEFGHIJ": rm.column_dimensions[c].width = 11
+put(rm, "A1", "Aptamer binding to GII.4 VLP — plate maps and calculations", TITLE)
+put(rm, "A2", "One sheet per aptamer: the plate map, the raw Spark counts, and every step of the calculation as a live formula. "
+              "The last sheet collects all of them and draws the binding curves.", NOTE)
+
+put(rm, "A4", "Constants — change these and the whole workbook follows", H2)
+consts = [("G factor", 1.052, "Gfac", "Instrument correction between the parallel and perpendicular channels. Measured from a 24-well fluorescein calibration (12 fluorescein + 12 NaOH wells, mirror Dichroic 510)."),
+          ("Full window (mP)", 223.12, "Window", "Polarization rise from fully free to fully bound aptamer. Measured on Buf-2 (plateau +186 mP at 5 nM; +187 mP at 70 ug/mL at 20 nM). Applied to every aptamer to convert a shift into % bound."),
+          ("nM VP1 per ug/mL VLP", 17.14, "VP1perUg", "1 ug/mL of VLP protein = 17.14 nM VP1 monomer (VP1 = 58.3 kDa)."),
+          ("Outlier tolerance", 0.25, "OutlierTol", "A well is suspect when its total intensity sits more than this fraction from its replicate median. Noted, not auto-removed.")]
+r = 5
+for lab, val, name, why in consts:
+    put(rm, f"A{r}", lab, F(bold=True, size=10))
+    c = put(rm, f"B{r}", val, INPUTF, fmt="0.000", fill=INFILL, align="center", border=BOX)
+    put(rm, f"C{r}", why, NOTE)
+    wb.defined_names.add(openpyxl.workbook.defined_name.DefinedName(name, attr_text=f"'Read me'!$B${r}"))
+    r += 1
+
+r += 1
+put(rm, f"A{r}", "How every number on an aptamer sheet is built", H2); r += 1
+steps = [("1. Blank", "Median of all VLP-only wells, per channel, on raw counts. Blanks are subtracted from counts, never from mP."),
+         ("2. Net counts", "Net = raw count − blank, separately for the parallel and perpendicular channel."),
+         ("3. Polarization", "mP = 1000 × (G×Net∥ − Net⊥) / (G×Net∥ + Net⊥)"),
+         ("4. Group mean", "Mean and SD of the three replicate wells at each VLP concentration."),
+         ("5. Shift", "Mean mP at that VLP − mean mP of the free-aptamer wells on the SAME plate. This is the quantity to compare between aptamers; it barely depends on G."),
+         ("6. % bound", "Shift ÷ full window × 100. Carries the window assumption above."),
+         ("7. Single-point Kd", "Only where a plateau is reached. Where it is not, the sheet reports the shift and leaves Kd blank on purpose.")]
+for a, b in steps:
+    put(rm, f"A{r}", a, F(bold=True, size=10)); put(rm, f"C{r}", b, NOTE); r += 1
+
+r += 1
+put(rm, f"A{r}", "Well roles used in the plate maps", H2); r += 1
+for code, lab in [("S", "aptamer + VLP (the titration)"), ("B", "VLP only, no aptamer — the blank"),
+                  ("A", "free aptamer, no VLP — the baseline every shift is measured from"),
+                  ("F", "fluorescein 1 nM (instrument check only, not used in any calculation)"),
+                  ("FB", "fluorescein buffer (10 mM NaOH)"), ("AB", "aptamer buffer"), ("VB", "VLP buffer")]:
+    put(rm, f"A{r}", code, F(bold=True, size=10), fill=PatternFill("solid", fgColor=MAPFILL.get(code, "FFFFFF")), align="center", border=BOX)
+    put(rm, f"C{r}", lab, NOTE); r += 1
+
+r += 2
+put(rm, f"A{r}", "Blue bold on a yellow fill = a value you may change. Everything else is a formula.", NOTE)
+
+# ================================================================= per-aptamer sheets
+def series_sheet(name, grids, hdr, apt_nM, fname, note=None, extra=None):
+    """A full 12-point titration on the standard map."""
+    ws = wb.create_sheet(name)
+    ws.sheet_view.showGridLines = False
+    ws.column_dimensions["A"].width = 24
+    for c in "BCDEFGHIJKLM": ws.column_dimensions[c].width = 9.5
+    for c in "OPQRSTUV": ws.column_dimensions[c].width = 11
+
+    put(ws, "A1", f"{name} — binding to GII.4 VLP", TITLE)
+    if note: put(ws, "A2", note, NOTE)
+
+    info = [("Source file", fname), ("Date", hdr.get("date", "")), ("Aptamer in well (nM)", apt_nM),
+            ("Gain (Optimal)", hdr.get("gain", "")), ("Mirror", hdr.get("mirror", "")),
+            ("Temperature (°C)", hdr.get("temp", "")), ("Lid", hdr.get("lid", "")), ("G factor used", "=Gfac")]
+    put(ws, "A4", "Run", H2)
+    for i, (k, v) in enumerate(info):
+        put(ws, f"A{5+i}", k, F(bold=True, size=9))
+        fnt = INPUTF if k == "Aptamer in well (nM)" else BODY
+        fl  = INFILL if k == "Aptamer in well (nM)" else None
+        put(ws, f"B{5+i}", v, fnt, fill=fl, border=BOX if fl else None,
+            fmt="0.000" if k == "G factor used" else None)
+
+    # ---- plate map
+    roles, fills = {}, {}
+    for i, R in enumerate("ABCDEFGH"):
+        rr, ff = [], []
+        for j in range(12):
+            if R in "ABC":   code, txt = "S", f"VLP {SERIES[(i*12+j)//3]}"
+            elif R == "D":   code, txt = "B", f"blank {BLANK_D[j]}"
+            elif R == "E":   code, txt = "B", f"blank {BLANK_E[j]}"
+            elif R == "F":   code, txt = (["F","F","F","FB","FB","FB","AB","AB","AB","A","A","A"][j],
+                                          ["fluor","fluor","fluor","NaOH","NaOH","NaOH","apt buf","apt buf","apt buf","free apt","free apt","free apt"][j])
+            elif R == "G" and j < 3: code, txt = "VB", "VLP buf"
+            else:            code, txt = "", ""
+            rr.append(txt); ff.append(MAPFILL.get(code, "FFFFFF"))
+        roles[R], fills[R] = rr, ff
+    top = 14
+    nxt = grid_block(ws, top, "Plate map — what is in each well", roles, fmt="General", fill_by=fills)
+    put(ws, f"A{top+11}", "Blue = aptamer + VLP · grey = VLP-only blank · orange = free aptamer · green = fluorescein check", NOTE)
+
+    pr_top = top + 13
+    nxt = grid_block(ws, pr_top, "Raw parallel counts (from the Spark export)", grids["par"])
+    pp_top = pr_top + 13
+    nxt = grid_block(ws, pp_top, "Raw perpendicular counts (from the Spark export)", grids["perp"])
+
+    def cell(ch, well):
+        R, j = well[0], int(well[1:]) - 1
+        base = pr_top if ch == "par" else pp_top
+        return f"{CL(2+j)}{base + 2 + 'ABCDEFGH'.index(R)}"
+
+    # ---- blank
+    br = pp_top + 13
+    put(ws, f"A{br}", "Blank — median of all 24 VLP-only wells (rows D and E)", H2)
+    rng_par  = f"{cell('par','D1')}:{cell('par','E12')}"
+    rng_perp = f"{cell('perp','D1')}:{cell('perp','E12')}"
+    put(ws, f"A{br+1}", "parallel", F(bold=True, size=9))
+    put(ws, f"B{br+1}", f"=MEDIAN({rng_par})", BODY, fmt="0", border=BOX)
+    put(ws, f"A{br+2}", "perpendicular", F(bold=True, size=9))
+    put(ws, f"B{br+2}", f"=MEDIAN({rng_perp})", BODY, fmt="0", border=BOX)
+    BP, BQ = f"$B${br+1}", f"$B${br+2}"
+
+    # ---- well-by-well
+    wr = br + 4
+    put(ws, f"A{wr}", "Well-by-well calculation", H2)
+    cols = ["Well", "Role", "VLP (µg/mL)", "Raw ∥", "Raw ⊥", "Net ∥", "Net ⊥", "mP"]
+    for j, h in enumerate(cols):
+        put(ws, f"{CL(1+j)}{wr+1}", h, HEAD, fill=HFILL, align="center", border=BOX)
+    wells = [(f"{R}{j+1}", "S", SERIES[(i*12+j)//3]) for i, R in enumerate("ABC") for j in range(12)]
+    wells += [(f"F{j}", "A", None) for j in (10, 11, 12)]
+    r0 = wr + 2
+    for k, (w, role, conc) in enumerate(wells):
+        rw = r0 + k
+        put(ws, f"A{rw}", w, F(size=9), align="center", border=BOX)
+        put(ws, f"B{rw}", role, F(size=9), align="center", border=BOX,
+            fill=PatternFill("solid", fgColor=MAPFILL[role]))
+        put(ws, f"C{rw}", conc if conc is not None else "—", F(size=9), fmt="0.0" if conc else "General", align="center", border=BOX)
+        put(ws, f"D{rw}", f"={cell('par', w)}",  F(size=9), fmt="0", border=BOX)
+        put(ws, f"E{rw}", f"={cell('perp', w)}", F(size=9), fmt="0", border=BOX)
+        put(ws, f"F{rw}", f"=D{rw}-{BP}", F(size=9), fmt="0", border=BOX)
+        put(ws, f"G{rw}", f"=E{rw}-{BQ}", F(size=9), fmt="0", border=BOX)
+        put(ws, f"H{rw}", f"=1000*(Gfac*F{rw}-G{rw})/(Gfac*F{rw}+G{rw})", F(size=9), fmt="0.0", border=BOX)
+    r_end = r0 + len(wells) - 1
+    free_rng = f"$H${r_end-2}:$H${r_end}"
+
+    # ---- summary (to the right)
+    sr = wr
+    put(ws, f"O{sr}", "Result — mean of each triplicate", H2)
+    sh = ["VLP (µg/mL)", "VLP (nM VP1)", "n", "mean mP", "SD", "shift (mP)", "% bound"]
+    for j, h in enumerate(sh):
+        put(ws, f"{CL(15+j)}{sr+1}", h, HEAD, fill=HFILL, align="center", border=BOX)
+    put(ws, f"O{sr+2}", "free aptamer", F(bold=True, size=9), border=BOX, fill=PatternFill("solid", fgColor=MAPFILL["A"]))
+    put(ws, f"P{sr+2}", 0, F(size=9), fmt="0", align="center", border=BOX)
+    put(ws, f"Q{sr+2}", 3, F(size=9), align="center", border=BOX)
+    put(ws, f"R{sr+2}", f"=AVERAGE({free_rng})", F(bold=True, size=9), fmt="0.0", border=BOX)
+    put(ws, f"S{sr+2}", f"=STDEV({free_rng})", F(size=9), fmt="0.0", border=BOX)
+    put(ws, f"T{sr+2}", 0, F(size=9), fmt="0.0", align="center", border=BOX)
+    put(ws, f"U{sr+2}", 0, F(size=9), fmt="0", align="center", border=BOX)
+    order = sorted(range(12), key=lambda i: SERIES[i])
+    srows = {}
+    for n, i in enumerate(order):
+        rw = sr + 3 + n
+        a = r0 + i*3; b = a + 2
+        put(ws, f"O{rw}", SERIES[i], F(size=9), fmt="0.0", align="center", border=BOX)
+        put(ws, f"P{rw}", f"=O{rw}*VP1perUg", F(size=9), fmt="0.0", border=BOX)
+        put(ws, f"Q{rw}", f"=COUNT(H{a}:H{b})", F(size=9), align="center", border=BOX)
+        put(ws, f"R{rw}", f"=AVERAGE(H{a}:H{b})", F(size=9), fmt="0.0", border=BOX)
+        put(ws, f"S{rw}", f"=STDEV(H{a}:H{b})", F(size=9), fmt="0.0", border=BOX)
+        put(ws, f"T{rw}", f"=R{rw}-$R${sr+2}", F(bold=True, size=9), fmt="0.0", border=BOX)
+        put(ws, f"U{rw}", f"=T{rw}/Window*100", F(size=9), fmt="0", border=BOX)
+        srows[SERIES[i]] = rw
+    last = sr + 3 + 11
+    put(ws, f"O{last+2}", "Shift = mean mP at that VLP minus the free-aptamer mean of this plate.", NOTE)
+    put(ws, f"O{last+3}", "% bound uses the full window on the Read me sheet.", NOTE)
+
+    # optional extra single-point block (Buf-2 at 56 and 70)
+    if extra:
+        er = last + 5
+        put(ws, f"O{er}", extra["title"], H2)
+        for j, h in enumerate(["VLP (µg/mL)", "", "n", "mean mP", "SD", "shift (mP)", "% bound"]):
+            put(ws, f"{CL(15+j)}{er+1}", h, HEAD, fill=HFILL, align="center", border=BOX)
+        for n, (ug, mp, sd, shift) in enumerate(extra["rows"]):
+            rw = er + 2 + n
+            put(ws, f"O{rw}", ug, F(size=9), fmt="0", align="center", border=BOX)
+            put(ws, f"Q{rw}", 3, F(size=9), align="center", border=BOX)
+            put(ws, f"R{rw}", mp, F(size=9), fmt="0.0", border=BOX)
+            put(ws, f"S{rw}", sd, F(size=9), fmt="0.0", border=BOX)
+            put(ws, f"T{rw}", shift, F(bold=True, size=9), fmt="0.0", border=BOX)
+            put(ws, f"U{rw}", f"=T{rw}/Window*100", F(size=9), fmt="0", border=BOX)
+            srows[ug] = rw
+        put(ws, f"O{er+2+len(extra['rows'])}", extra["note"], NOTE)
+    return srows
+
+# --- the five 20 nM titrations
+BUF2_EXTRA = {"title": "Same aptamer at 20 nM, separate plate of 18 December",
+              "rows": [(56, 218.7, 9.3, 169.3), (70, 236.0, 9.0, 186.6)],
+              "note": "From Method_AP_and_Buf_20261218: blanked with the VLP-only wells at the matching VLP amount. See the AP4-11 sheet for that plate's map."}
+shift_rows = {}
+for name, fname, apt_nM in FULL:
+    g, hdr = plates[name][0], plates[name][1]
+    extra = BUF2_EXTRA if name == "Buf-2" else None
+    shift_rows[name] = series_sheet(name, g, hdr, apt_nM, fname, extra=extra)
+
+# --- Beier (1 Dec, 10 nM) rebuilt from the stored raw counts
+bg = {"par": {}, "perp": {}}
+for R in "ABCDEFGH":
+    bg["par"][R]  = [beier_wells.get(f"{R}{j+1}", (None, None))[0] for j in range(12)]
+    bg["perp"][R] = [beier_wells.get(f"{R}{j+1}", (None, None))[1] for j in range(12)]
+shift_rows["Beier"] = series_sheet(
+    "Beier", bg, {"date": "2026-12-01", "gain": 176, "mirror": "Dichroic 510", "temp": "", "lid": "Lid"},
+    10, "Method ... Beier 1 Dec 2026",
+    note="Run at 10 nM aptamer, not 20 nM — compare its shifts with care. Raw counts recovered from the comparison workbook; rows G and H were not used on this plate.")
+
+# ================================================================= single-point sheets
+def point_sheet(name, grids, hdr, apt_nM, fname, blocks, mapspec, note):
+    ws = wb.create_sheet(name)
+    ws.sheet_view.showGridLines = False
+    ws.column_dimensions["A"].width = 24
+    for c in "BCDEFGHIJKLM": ws.column_dimensions[c].width = 9.5
+    for c in "OPQRSTUV": ws.column_dimensions[c].width = 11
+    put(ws, "A1", f"{name} — single high-VLP test", TITLE)
+    put(ws, "A2", note, NOTE)
+    for i, (k, v) in enumerate([("Source file", fname), ("Date", hdr.get("date", "")),
+                                ("Aptamer in well (nM)", apt_nM), ("Gain (Optimal)", hdr.get("gain", "")),
+                                ("Mirror", hdr.get("mirror", "")), ("Temperature (°C)", hdr.get("temp", "")),
+                                ("Lid", hdr.get("lid", "")), ("G factor used", "=Gfac")]):
+        put(ws, f"A{5+i}", k, F(bold=True, size=9))
+        fnt = INPUTF if k == "Aptamer in well (nM)" else BODY
+        put(ws, f"B{5+i}", v, fnt, fill=INFILL if fnt is INPUTF else None,
+            border=BOX if fnt is INPUTF else None, fmt="0.000" if k == "G factor used" else None)
+    roles, fills = {}, {}
+    for R in "ABCDEFGH":
+        roles[R] = [mapspec.get(f"{R}{j+1}", ("", ""))[1] for j in range(12)]
+        fills[R] = [MAPFILL.get(mapspec.get(f"{R}{j+1}", ("", ""))[0], "FFFFFF") for j in range(12)]
+    top = 14
+    grid_block(ws, top, "Plate map — what is in each well", roles, fmt="General", fill_by=fills)
+    pr_top, pp_top = top + 13, top + 26
+    grid_block(ws, pr_top, "Raw parallel counts", grids["par"])
+    grid_block(ws, pp_top, "Raw perpendicular counts", grids["perp"])
+    def cell(ch, w):
+        R, j = w[0], int(w[1:]) - 1
+        return f"{CL(2+j)}{(pr_top if ch=='par' else pp_top) + 2 + 'ABCDEFGH'.index(R)}"
+    wr = pp_top + 13
+    put(ws, f"A{wr}", "Well-by-well calculation", H2)
+    for j, h in enumerate(["Well", "What", "Blank used", "Raw ∥", "Raw ⊥", "Net ∥", "Net ⊥", "mP"]):
+        put(ws, f"{CL(1+j)}{wr+1}", h, HEAD, fill=HFILL, align="center", border=BOX)
+    rw = wr + 2; group_rows = {}
+    for label, wells, bwells in blocks:
+        bp = "AVERAGE(" + ",".join(cell("par", w) for w in bwells) + ")"
+        bq = "AVERAGE(" + ",".join(cell("perp", w) for w in bwells) + ")"
+        first = rw
+        for w in wells:
+            put(ws, f"A{rw}", w, F(size=9), align="center", border=BOX)
+            put(ws, f"B{rw}", label, F(size=9), border=BOX)
+            put(ws, f"C{rw}", ", ".join(bwells), F(size=8, color="505050"), border=BOX)
+            put(ws, f"D{rw}", f"={cell('par', w)}", F(size=9), fmt="0", border=BOX)
+            put(ws, f"E{rw}", f"={cell('perp', w)}", F(size=9), fmt="0", border=BOX)
+            put(ws, f"F{rw}", f"=D{rw}-{bp}", F(size=9), fmt="0", border=BOX)
+            put(ws, f"G{rw}", f"=E{rw}-{bq}", F(size=9), fmt="0", border=BOX)
+            put(ws, f"H{rw}", f"=1000*(Gfac*F{rw}-G{rw})/(Gfac*F{rw}+G{rw})", F(size=9), fmt="0.0", border=BOX)
+            rw += 1
+        group_rows[label] = (first, rw - 1)
+    sr = wr
+    put(ws, f"O{sr}", "Result", H2)
+    for j, h in enumerate(["Condition", "n", "mean mP", "SD", "shift (mP)", "% bound"]):
+        put(ws, f"{CL(15+j)}{sr+1}", h, HEAD, fill=HFILL, align="center", border=BOX)
+    labels = list(group_rows)
+    fa, fb = group_rows[labels[0]]
+    out = {}
+    for n, lab in enumerate(labels):
+        a, b = group_rows[lab]; rr = sr + 2 + n
+        put(ws, f"O{rr}", lab, F(size=9), border=BOX)
+        put(ws, f"P{rr}", f"=COUNT(H{a}:H{b})", F(size=9), align="center", border=BOX)
+        put(ws, f"Q{rr}", f"=AVERAGE(H{a}:H{b})", F(size=9), fmt="0.0", border=BOX)
+        put(ws, f"R{rr}", f"=STDEV(H{a}:H{b})", F(size=9), fmt="0.0", border=BOX)
+        if n == 0:
+            put(ws, f"S{rr}", 0, F(size=9), fmt="0.0", align="center", border=BOX)
+            put(ws, f"T{rr}", 0, F(size=9), fmt="0", align="center", border=BOX)
+        else:
+            put(ws, f"S{rr}", f"=Q{rr}-$Q${sr+2}", F(bold=True, size=9), fmt="0.0", border=BOX)
+            put(ws, f"T{rr}", f"=S{rr}/Window*100", F(size=9), fmt="0", border=BOX)
+            out[lab] = rr
+    put(ws, f"O{sr+3+len(labels)}", "Each + VLP group is blanked with the VLP-only wells of the same buffer; "
+        "the aptamer-alone group with the matching VLP-buffer wells.", NOTE)
+    return out
+
+AP_MAP = {}
+for j in range(3):  AP_MAP[f"A{j+1}"]  = ("S", "AP4-11 +VLP70")
+for j in range(3):  AP_MAP[f"A{j+4}"]  = ("S", "AP17-4 +VLP70")
+for j in range(3):  AP_MAP[f"A{j+7}"]  = ("AB", "AP apt buf")
+for j in range(3):  AP_MAP[f"A{j+10}"] = ("VB", "AP VLP buf")
+for j in range(3):  AP_MAP[f"B{j+1}"]  = ("A", "AP4-11 alone")
+for j in range(3):  AP_MAP[f"B{j+4}"]  = ("A", "AP17-4 alone")
+for j in range(2):  AP_MAP[f"B{j+7}"]  = ("B", "VLP70 (AP)")
+for j in range(3):  AP_MAP[f"C{j+1}"]  = ("S", "Buf-2 +VLP56")
+for j in range(3):  AP_MAP[f"C{j+4}"]  = ("S", "Buf-2 +VLP70")
+for j in range(3):  AP_MAP[f"C{j+7}"]  = ("A", "Buf-2 alone")
+for j in range(2):  AP_MAP[f"C{j+10}"] = ("B", "VLP56 (Buf-2)")
+for j in range(3):  AP_MAP[f"D{j+1}"]  = ("F", "fluor 1 nM")
+for j in range(3):  AP_MAP[f"D{j+4}"]  = ("FB", "NaOH")
+for j in range(2):  AP_MAP[f"D{j+10}"] = ("B", "VLP70 (Buf-2)")
+for j in range(3):  AP_MAP[f"E{j+1}"]  = ("AB", "Buf-2 apt buf")
+for j in range(3):  AP_MAP[f"E{j+4}"]  = ("VB", "Buf-2 VLP buf")
+
+ap_note = ("Plate of 18 December shared by AP4-11, AP17-4 and Buf-2. Only this aptamer's wells are "
+           "calculated here; the Buf-2 wells of the same plate appear on the Buf-2 sheet.")
+ap_rows = point_sheet("AP4-11", hi_ap[0], hi_ap[1], 20, "9d8d7f8a-Method_AP_and_Buf_20261218_195441.xlsx",
+    [("AP4-11 alone", ["B1","B2","B3"], ["A10","A11","A12"]),
+     ("AP4-11 + 70 µg/mL VLP", ["A1","A2","A3"], ["B7","B8"])], AP_MAP, ap_note)
+ap17_rows = point_sheet("AP17-4", hi_ap[0], hi_ap[1], 20, "9d8d7f8a-Method_AP_and_Buf_20261218_195441.xlsx",
+    [("AP17-4 alone", ["B4","B5","B6"], ["A10","A11","A12"]),
+     ("AP17-4 + 70 µg/mL VLP", ["A4","A5","A6"], ["B7","B8"])], AP_MAP, ap_note)
+
+# ================================================================= All aptamers + chart
+al = wb.create_sheet("All aptamers")
+al.sheet_view.showGridLines = False
+al.column_dimensions["A"].width = 16
+for c in "BCDEFGHI": al.column_dimensions[c].width = 15
+put(al, "A1", "All aptamers — shift above free aptamer against VLP", TITLE)
+put(al, "A2", "Every value is pulled live from the aptamer sheet named in its column header. "
+              "Comparing shifts rather than absolute mP removes the G factor and each aptamer's own label brightness.", NOTE)
+
+COLS = [("Buf-2", "Buf-2", 20), ("SMV25 full", "SMV25 full", 20), ("SMV25 variable", "SMV25 variable", 20),
+        ("M6-2 full", "M6-2 full", 20), ("M6-2 variable", "M6-2 variable", 20), ("Beier", "Beier", 10)]
+XV = sorted(set(SERIES)) + [56, 70]
+hdr_row = 5
+put(al, f"A{hdr_row}", "VLP (µg/mL)", HEAD, fill=HFILL, align="center", border=BOX)
+for j, (lab, sheet, nM) in enumerate(COLS):
+    put(al, f"{CL(2+j)}{hdr_row}", f"{lab} ({nM} nM)", HEAD, fill=HFILL, align="center", border=BOX)
+put(al, f"{CL(2+len(COLS))}{hdr_row}", "AP4-11 (20 nM)", HEAD, fill=HFILL, align="center", border=BOX)
+put(al, f"{CL(3+len(COLS))}{hdr_row}", "AP17-4 (20 nM)", HEAD, fill=HFILL, align="center", border=BOX)
+
+for i, x in enumerate(XV):
+    rw = hdr_row + 1 + i
+    put(al, f"A{rw}", x, F(size=9), fmt="0.0", align="center", border=BOX)
+    for j, (lab, sheet, nM) in enumerate(COLS):
+        src = shift_rows[sheet].get(x)
+        v = f"='{sheet}'!T{src}" if src else None
+        put(al, f"{CL(2+j)}{rw}", v, F(size=9), fmt="0.0", border=BOX)
+    if x == 70:
+        put(al, f"{CL(2+len(COLS))}{rw}", f"='AP4-11'!S{list(ap_rows.values())[0]}", F(size=9), fmt="0.0", border=BOX)
+        put(al, f"{CL(3+len(COLS))}{rw}", f"='AP17-4'!S{list(ap17_rows.values())[0]}", F(size=9), fmt="0.0", border=BOX)
+    else:
+        put(al, f"{CL(2+len(COLS))}{rw}", None, F(size=9), border=BOX)
+        put(al, f"{CL(3+len(COLS))}{rw}", None, F(size=9), border=BOX)
+last_row = hdr_row + len(XV)
+
+put(al, f"A{last_row+2}", "Blank cells mean that VLP amount was not measured for that aptamer, not that the shift was zero.", NOTE)
+put(al, f"A{last_row+3}", "Beier was run at 10 nM aptamer and only up to 28 µg/mL; AP4-11 and AP17-4 were measured at 70 µg/mL only.", NOTE)
+put(al, f"A{last_row+4}", "No Kd is given: only Buf-2 approaches a plateau, so for every other aptamer the full window is unknown "
+                          "and a fitted Kd would rest on Buf-2's window rather than on its own data.", NOTE)
+
+ch = ScatterChart()
+ch.title = "Shift above free aptamer against VLP concentration"
+ch.style = 2
+ch.x_axis.title = "VLP (µg/mL)"
+ch.y_axis.title = "Shift above free aptamer (mP)"
+ch.x_axis.scaling.logBase = 10
+ch.x_axis.scaling.min = 0.15
+ch.x_axis.scaling.max = 100
+ch.height, ch.width = 12, 23
+ch.roundedCorners = False
+ch.x_axis.delete = False
+ch.y_axis.delete = False
+xref = Reference(al, min_col=1, min_row=hdr_row + 1, max_row=last_row)
+PAL = ["257DE0", "F47230", "F47230", "00B894", "00B894", "F2A600", "EE7FAC", "008A17"]
+for j in range(len(COLS) + 2):
+    yref = Reference(al, min_col=2 + j, min_row=hdr_row, max_row=last_row)
+    s = Series(yref, xref, title_from_data=True)
+    s.marker = Marker(symbol="circle" if j not in (2, 4) else "triangle", size=7)
+    s.graphicalProperties.line.solidFill = PAL[j]
+    s.graphicalProperties.line.width = 22000
+    s.marker.graphicalProperties.solidFill = PAL[j]
+    s.marker.graphicalProperties.line.solidFill = PAL[j]
+    if j >= len(COLS):                      # AP aptamers: single points, no line
+        s.graphicalProperties.line.noFill = True
+    s.smooth = False
+    ch.series.append(s)
+for t in (ch.title, ch.x_axis.title, ch.y_axis.title):
+    if t is not None: t.overlay = False
+ch.legend.position = "r"
+ch.legend.overlay = False
+al.add_chart(ch, f"A{last_row+7}")
+
+wb.save(OUT)
+print("saved", OUT, "| sheets:", wb.sheetnames)
