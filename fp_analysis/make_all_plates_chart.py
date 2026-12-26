@@ -64,6 +64,15 @@ for key, apt, hollow, lab in [("Buf-2_20nM", "Buf-2", False, "Buf-2, 20 nM (16 D
                        y=[float(r["shift"]) for r in d],
                        e=[float(r["SD"]) for r in d]))
 
+# ---- 18 Dec complementary test: the same four aptamers with 70 ug/mL VLP (20 nM) -> extend the curves
+hi = {r["aptamer"]: r for r in csv.DictReader(open("results/High_VLP_70/high_VLP_summary.csv"))}
+name_map = {"SMV25 full, 20 nM (14 Dec)": "SMV25 full", "SMV25 variable, 20 nM (14 Dec)": "SMV25 variable",
+            "M6-2 full, 20 nM (15 Dec)": "M6-2 full", "M6-2 variable, 20 nM (15 Dec)": "M6-2 variable"}
+for s_ in series:
+    if s_["label"] in name_map:
+        r = hi[name_map[s_["label"]]]
+        s_["x"].append(70.0); s_["y"].append(float(r["shift"])); s_["e"].append(float(r["with_VLP_SD"]))
+
 # ---- Beier pH plate (one VLP amount, 5.5 ug/mL, 20 nM) ----
 ph = list(csv.DictReader(open(glob.glob("results/Beier_pH/*_summary.csv")[0])))
 
@@ -110,8 +119,8 @@ ax.legend(handles=legend, loc="upper left", bbox_to_anchor=(1.01, 1.0), frameon=
           labelcolor=INK, handlelength=3.2)
 fig.text(0.012, 0.008,
          "Colour = aptamer. Dashed = 5 nM aptamer, dotted = 10 nM, solid = 20 nM. Hollow markers = variable region only.\n"
-         "Bars = SD of the replicate wells (26 Nov point: SD of 2 wells; pH diamonds: SE of the shift). Each plate is measured from its own\n"
-         "free aptamer; G does not change shifts. Plates are not strictly equal: aptamer concentration, gain, temperature and lid differ.\n"
+         "Bars = SD of the replicate wells (26 Nov point: SD of 2 wells; pH diamonds: SE of the shift). SMV25/M6-2 points at 70 µg/mL are the 18 Dec test.\n"
+         "Each plate is measured from its own free aptamer; G does not change shifts. Plates are not strictly equal: aptamer concentration, gain, temperature and lid differ.\n"
          "No K_d shown: most curves do not reach a plateau, and Buf-2 at 5 nM and 20 nM disagree.",
          fontsize=7.5, color=MUTED, va="bottom")
 fig.subplots_adjust(left=0.08, right=0.70, top=0.94, bottom=0.14)
