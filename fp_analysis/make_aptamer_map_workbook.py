@@ -82,6 +82,56 @@ def put(ws, cell, val, font=BODY, fmt=None, fill=None, align=None, border=None):
     if border: c.border = border
     return c
 
+APT_COLOR = {"Buf-2": "257DE0", "SMV25 full": "F47230", "SMV25 variable": "F47230",
+             "M6-2 full": "00B894", "M6-2 variable": "00B894", "Beier": "F2A600",
+             "AP4-11": "EE7FAC", "AP17-4": "008A17"}
+
+def curve_chart(ws, name, hdr_row, last_row, anchor, logx=True, xmax=100):
+    """Line chart of the sheet's own shift-against-VLP helper block (cols W and X)."""
+    ch = ScatterChart()
+    ch.title = f"{name} — shift above free aptamer"
+    ch.style = 2
+    ch.x_axis.title = "VLP (µg/mL)"
+    ch.y_axis.title = "Shift above free aptamer (mP)"
+    if logx:
+        ch.x_axis.scaling.logBase = 10
+        ch.x_axis.scaling.min = 0.15
+        ch.x_axis.scaling.max = xmax
+    else:
+        ch.x_axis.scaling.min = 0
+        ch.x_axis.scaling.max = xmax
+    ch.height, ch.width = 9.5, 17
+    ch.roundedCorners = False
+    ch.x_axis.delete = False
+    ch.y_axis.delete = False
+    col = APT_COLOR.get(name, "257DE0")
+    xref = Reference(ws, min_col=23, min_row=hdr_row + 1, max_row=last_row)
+    yref = Reference(ws, min_col=24, min_row=hdr_row,     max_row=last_row)
+    s = Series(yref, xref, title_from_data=True)
+    s.marker = Marker(symbol="triangle" if "variable" in name else "circle", size=7)
+    s.graphicalProperties.line.solidFill = col
+    s.graphicalProperties.line.width = 22000
+    s.marker.graphicalProperties.solidFill = col
+    s.marker.graphicalProperties.line.solidFill = col
+    s.smooth = False
+    ch.series.append(s)
+    for t in (ch.title, ch.x_axis.title, ch.y_axis.title):
+        if t is not None: t.overlay = False
+    ch.legend = None
+    ws.add_chart(ch, anchor)
+
+def chart_data_block(ws, top, pairs):
+    """Contiguous VLP / shift helper block in columns W and X. pairs = [(vlp, formula)]."""
+    put(ws, f"W{top}", "Chart data", H2)
+    put(ws, f"W{top+1}", "VLP (µg/mL)", HEAD, fill=HFILL, align="center", border=BOX)
+    put(ws, f"X{top+1}", "shift (mP)",  HEAD, fill=HFILL, align="center", border=BOX)
+    for n, (x, f) in enumerate(pairs):
+        r = top + 2 + n
+        put(ws, f"W{r}", x, F(size=9), fmt="0.0", align="center", border=BOX)
+        put(ws, f"X{r}", f, F(size=9), fmt="0.0", border=BOX)
+    put(ws, f"W{top+2+len(pairs)}", "Feeds the chart; pulled from the result table.", NOTE)
+    return top + 1, top + 1 + len(pairs)      # header row, last row
+
 def grid_block(ws, top, title, data, fmt="0", fill_by=None):
     """8x12 plate grid starting at `top` (col A = row letters, cols B..M = 1..12)."""
     put(ws, f"A{top}", title, H2)
@@ -153,6 +203,7 @@ def series_sheet(name, grids, hdr, apt_nM, fname, note=None, extra=None):
     ws.column_dimensions["A"].width = 24
     for c in "BCDEFGHIJKLM": ws.column_dimensions[c].width = 9.5
     for c in "OPQRSTUV": ws.column_dimensions[c].width = 11
+    for c in "WX": ws.column_dimensions[c].width = 12
 
     put(ws, "A1", f"{name} — binding to GII.4 VLP", TITLE)
     if note: put(ws, "A2", note, NOTE)
@@ -276,6 +327,9 @@ def series_sheet(name, grids, hdr, apt_nM, fname, note=None, extra=None):
             put(ws, f"U{rw}", f"=T{rw}/Window*100", F(size=9), fmt="0", border=BOX)
             srows[ug] = rw
         put(ws, f"O{er+2+len(extra['rows'])}", extra["note"], NOTE)
+
+    cd_h, cd_l = chart_data_block(ws, sr, [(x, f"=T{srows[x]}") for x in sorted(srows)])
+    curve_chart(ws, name, cd_h, cd_l, f"Z{sr}", logx=True, xmax=100 if 56 in srows else 50)
     return srows
 
 # --- the five 20 nM titrations
@@ -299,12 +353,13 @@ shift_rows["Beier"] = series_sheet(
     note="Run at 10 nM aptamer, not 20 nM — compare its shifts with care. Raw counts recovered from the comparison workbook; rows G and H were not used on this plate.")
 
 # ================================================================= single-point sheets
-def point_sheet(name, grids, hdr, apt_nM, fname, blocks, mapspec, note):
+def point_sheet(name, grids, hdr, apt_nM, fname, blocks, mapspec, note, vlp_ug=70):
     ws = wb.create_sheet(name)
     ws.sheet_view.showGridLines = False
     ws.column_dimensions["A"].width = 24
     for c in "BCDEFGHIJKLM": ws.column_dimensions[c].width = 9.5
     for c in "OPQRSTUV": ws.column_dimensions[c].width = 11
+    for c in "WX": ws.column_dimensions[c].width = 12
     put(ws, "A1", f"{name} — single high-VLP test", TITLE)
     put(ws, "A2", note, NOTE)
     for i, (k, v) in enumerate([("Source file", fname), ("Date", hdr.get("date", "")),
@@ -369,6 +424,12 @@ def point_sheet(name, grids, hdr, apt_nM, fname, blocks, mapspec, note):
             out[lab] = rr
     put(ws, f"O{sr+3+len(labels)}", "Each + VLP group is blanked with the VLP-only wells of the same buffer; "
         "the aptamer-alone group with the matching VLP-buffer wells.", NOTE)
+
+    vlp_row = list(out.values())[0]
+    cd_h, cd_l = chart_data_block(ws, sr, [(0, 0), (vlp_ug, f"=S{vlp_row}")])
+    curve_chart(ws, name, cd_h, cd_l, f"Z{sr}", logx=False, xmax=80)
+    put(ws, f"W{sr+5}", "Only one VLP amount was measured for this aptamer, so the chart "
+                        "joins the free aptamer to that single point rather than tracing a curve.", NOTE)
     return out
 
 AP_MAP = {}
