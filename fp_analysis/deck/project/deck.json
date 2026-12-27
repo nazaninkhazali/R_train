@@ -1,0 +1,20 @@
+{
+  "v": 5,
+  "createdOnFiles": { "v": 1, "at": "2026-12-27T15:03:21Z" },
+  "lists": "css",
+  "format": { "v": 1, "shared": ["project/deck.css"] },
+  "title": "Aptamer binding in solution — CET presentation",
+  "order": ["cover","question","assay","floor","control","cost","hierarchy","curves","fits","regions","buf2","beier","limits","next","close"],
+  "cover": "cover",
+  "sections": {
+    "s1": { "description": "The question, and what the assay measures.", "start": "cover" },
+    "s2": { "description": "Why every comparison is made at 20 nM aptamer.", "start": "floor" },
+    "s3": { "description": "How the seven constructs compare.", "start": "hierarchy" },
+    "s4": { "description": "Buf-2's constant, the Beier negative, and what stays open.", "start": "buf2" }
+  },
+  "faces": {
+    "eb-garamond": { "family": "EB Garamond", "href": "https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" },
+    "ibm-plex-sans": { "family": "IBM Plex Sans", "href": "https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" }
+  },
+  "designSystems": []
+}

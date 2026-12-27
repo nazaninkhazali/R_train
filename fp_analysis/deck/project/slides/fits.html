@@ -1,0 +1,20 @@
+<section id="fits">
+<h2>What the curves fit to</h2>
+<p class="kicker">Fitting each series separates the three constructs that bind from the four that do not &mdash; but only the first two numbers are measurements in any useful sense.</p>
+<table style="margin-top:26px">
+  <thead><tr><th>Construct</th><th>K<sub>d</sub> (µg/mL)</th><th>95 % CI</th><th>R&sup2;</th><th>Curve</th></tr></thead>
+  <tbody>
+    <tr class="hi"><td style="padding:12px 20px">Buf-2</td><td class="v" style="padding:12px 20px">34</td><td class="v" style="padding:12px 20px">26 – 42</td><td class="v" style="padding:12px 20px">0.992</td><td style="padding:12px 20px;color:var(--blue);font-weight:600">measured</td></tr>
+    <tr class="hi"><td style="padding:12px 20px">SMV25 full length</td><td class="v" style="padding:12px 20px">89</td><td class="v" style="padding:12px 20px">73 – 105</td><td class="v" style="padding:12px 20px">0.950</td><td style="padding:12px 20px;color:var(--blue);font-weight:600">measured</td></tr>
+    <tr><td style="padding:12px 20px">M6-2 full length</td><td class="v" style="padding:12px 20px">240</td><td class="v" style="padding:12px 20px">204 – 276</td><td class="v" style="padding:12px 20px">0.945</td><td style="padding:12px 20px;color:var(--rust)">extrapolated</td></tr>
+    <tr><td style="padding:12px 20px">SMV25 variable region</td><td class="v" style="padding:12px 20px">732</td><td class="v" style="padding:12px 20px">574 – 890</td><td class="v" style="padding:12px 20px">0.861</td><td style="padding:12px 20px;color:var(--rust)">extrapolated</td></tr>
+    <tr><td style="padding:12px 20px">AP4-11</td><td class="v" style="padding:12px 20px">1141</td><td class="v" style="padding:12px 20px">812 – 1471</td><td class="v" style="padding:12px 20px">0.754</td><td style="padding:12px 20px;color:var(--rust)">extrapolated</td></tr>
+    <tr><td style="padding:12px 20px">M6-2 variable region</td><td class="v" style="padding:12px 20px">&mdash;</td><td class="v" style="padding:12px 20px">&mdash;</td><td class="v" style="padding:12px 20px">&minus;2.20</td><td style="padding:12px 20px;color:var(--ink2)">none drawn</td></tr>
+    <tr><td style="padding:12px 20px">AP17-4</td><td class="v" style="padding:12px 20px">&mdash;</td><td class="v" style="padding:12px 20px">&mdash;</td><td class="v" style="padding:12px 20px">+0.27</td><td style="padding:12px 20px;color:var(--ink2)">none drawn</td></tr>
+  </tbody>
+</table>
+<div class="note rust" style="margin-top:28px">
+  <p>Only Buf-2 reaches a plateau, so only its window is fitted; every other window is held at Buf-2&rsquo;s 223 mP. <b>Five of the seven K<sub>d</sub> values lie beyond 70 µg/mL, the highest VLP measured.</b> Treat them as a ranking, never as affinity constants.</p>
+</div>
+<aside>If asked why M6-2 variable gets no curve: a one-site model scores R-squared of minus 2.2 there, worse than a flat line through the mean. Its 70 microgram point falls below its 14 and 28 points, a shape no binding curve produces.</aside>
+</section>
