@@ -38,9 +38,12 @@ APT = [
      [(70, float(hi70["SMV25 variable"]["shift"]), float(hi70["SMV25 variable"]["with_VLP_SD"]))]),
     ("M6-2 variable",    "M6-2_variable",  "#00b894", False,  None,  None,
      [(70, float(hi70["M6-2 variable"]["shift"]), float(hi70["M6-2 variable"]["with_VLP_SD"]))]),
+    ("AP4-11",           "AP4-11_20nM",    "#ee7fac", True,   1141.4, 223.12,
+     [(70, float(hiap["AP4-11 + 70"]["shift"]), float(hiap["AP4-11 + 70"]["with_VLP_SD"]))]),
+    ("AP17-4",           "AP17-4_20nM",    "#008a17", True,   None,  None,
+     [(70, float(hiap["AP17-4 + 70"]["shift"]), float(hiap["AP17-4 + 70"]["with_VLP_SD"]))]),
 ]
-SINGLE = [("AP4-11", "#ee7fac", float(hiap["AP4-11 + 70"]["shift"]), float(hiap["AP4-11 + 70"]["with_VLP_SD"])),
-          ("AP17-4", "#008a17", float(hiap["AP17-4 + 70"]["shift"]), float(hiap["AP17-4 + 70"]["with_VLP_SD"]))]
+SINGLE = []
 
 DATA = []
 for lab, key, col, filled, kd, win, extra in APT:
@@ -66,9 +69,6 @@ def draw(ax, zoom=False):
             xout = np.logspace(np.log10(70), np.log10(XMAX), 40)
             ax.plot(xin, d["win"] * xin / (d["kd"] + xin), color=d["col"], lw=2, zorder=3)
             ax.plot(xout, d["win"] * xout / (d["kd"] + xout), color=d["col"], lw=2, ls=(0, (4, 3)), zorder=3)
-    for lab, col, y, e in SINGLE:
-        ax.errorbar([70], [y], yerr=[e], ls="none", marker="D", ms=6, color=col,
-                    mfc=col, mec=col, elinewidth=1.1, capsize=2.5, ecolor=col, zorder=5)
     ax.set_xscale("log")
     ax.set_xlim(0.15, XMAX)
     ax.grid(True, which="major", color=GRID, lw=.8)
@@ -85,9 +85,9 @@ ax.set_xticks(ticks); ax.set_xticklabels([str(t) for t in ticks])
 ax.set_ylim(-25, 210)
 ax.set_xlabel("VLP (µg/mL)", color=INK, fontsize=11.5)
 ax.set_ylabel("Shift above the free aptamer (mP)", color=INK, fontsize=11.5)
-ax.set_title("GII.4 VLP binding of all aptamers at 20 nM", loc="left",
+ax.set_title("GII.4 VLP binding of all seven aptamers at 20 nM", loc="left",
              fontsize=15.5, color=INK, pad=22)
-ax.text(0, 1.015, "Measured means ± SD of 3 wells, with one-site fits. 20 nM aptamer throughout.",
+ax.text(0, 1.015, "Measured means ± SD of 3 wells, with one-site fits. 20 nM aptamer and 0.2–70 µg/mL VLP throughout.",
         transform=ax.transAxes, fontsize=10.5, color=MUTED)
 
 # zoom inset on the weak binders
@@ -106,26 +106,23 @@ for d in DATA:
     leg.append(Line2D([], [], color=d["col"], lw=2, marker="o" if d["filled"] else "^",
                       ms=6.5, mfc=d["col"] if d["filled"] else "white", mec=d["col"],
                       label=f"{d['lab']}  ({kd})"))
-for lab, col, y, e in SINGLE:
-    leg.append(Line2D([], [], color=col, lw=0, marker="D", ms=6, mfc=col, mec=col,
-                      label=f"{lab}  (one VLP amount)"))
 lg = ax.legend(handles=leg, loc="upper left", frameon=True, fontsize=9.8, labelspacing=.5,
                handlelength=2.4, bbox_to_anchor=(0.045, 0.515), borderpad=0.7)
 lg.get_frame().set_facecolor("white"); lg.get_frame().set_edgecolor("#e3e3e3")
 lg.get_frame().set_linewidth(.8); lg.get_frame().set_alpha(.95)
 
 fig.text(0.012, 0.028,
- "Circles = full-length aptamer · triangles = variable region only · diamonds = measured at one VLP amount only. "
+ "Circles = full-length aptamer · triangles = variable region only. "
  "Grey band = ±2 SD of the free aptamer, the level below which a shift is noise.\n"
  "Fits are shift = window × VLP/(K$_d$ + VLP), K$_d$ in µg/mL. Solid over the measured range, dashed beyond 70 µg/mL. "
  "Only Buf-2 reaches a plateau, so only its window is fitted (276 mP); the rest are held at Buf-2's 223 mP, which makes their\n"
  "K$_d$ an order of magnitude rather than a constant. * = fitted K$_d$ lies beyond the highest VLP measured. "
- "M6-2 variable gets no curve: a one-site fit scores R² = −2.2 there, worse than a flat line.\n"
- "AP4-11 and AP17-4 were run at 20 nM at 70 µg/mL only — their full titrations were at 5 nM and are not shown here.",
+ "M6-2 variable and AP17-4 get no curve: a one-site fit scores R² = −2.2 and +0.27 there, and neither shows a shift\n"
+ "significantly above its free aptamer at any VLP amount. Beier is not shown: it was run at 10 nM and only to 28 µg/mL.",
  fontsize=8.2, color=MUTED, va="bottom", linespacing=1.5)
 
 fig.subplots_adjust(left=0.075, right=0.985, top=0.885, bottom=0.215)
 fig.savefig("results/comparison/All_20nM_binding_curves.png")
 print("saved results/comparison/All_20nM_binding_curves.png")
 for d in DATA: print(f"  {d['lab']:16s} {len(d['x']):2d} pts  {d['x'].min():.1f}-{d['x'].max():.0f} ug/mL  top shift {d['y'][-1]:+.1f}")
-for lab, col, y, e in SINGLE: print(f"  {lab:16s}  1 pt   70 ug/mL only            top shift {y:+.1f}")
+

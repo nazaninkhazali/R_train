@@ -48,7 +48,9 @@ FULL = [("Buf-2",          "558f9c74-Method_Buf-2_full_series_with_20nM_aptamer_
         ("SMV25 full",     "5f0dd456-Method_smv_full_and_full_series_20261214_195116.xlsx",            20),
         ("SMV25 variable", "5d75f51e-Method_set_up_smv_variable_full_series_20261214_215648.xlsx",     20),
         ("M6-2 full",      "261f42ba-Method_M6-2_full_and_full_series_20261215_175839.xlsx",           20),
-        ("M6-2 variable",  "15adff15-Method_M6-2_variable_full_series_20261215_180613.xlsx",           20)]
+        ("M6-2 variable",  "15adff15-Method_M6-2_variable_full_series_20261215_180613.xlsx",           20),
+        ("AP4-11",         "3c3d1301-Method_AP4-11_20261216_211834.xlsx",                              20),
+        ("AP17-4",         "aab7e9b0-Method_AP17-4_20261216_211140.xlsx",                               20)]
 plates = {n: read_plate(UP + f) + (nM, f) for n, f, nM in FULL}
 
 hi_sm = read_plate(UP + "5fd8c761-Method_SMV_and_M6-2_20261218_194826.xlsx")
@@ -106,10 +108,12 @@ FIT = {
                         note="Window held at the Buf-2 value, and this plate ran at 10 nM aptamer. R2 0.60 on data that barely leaves the noise: the curve is indicative only."),
  "M6-2 variable":  dict(kd=None, win=None, lo=None, hi=None, r2=-2.204, style=None,
                         note="No curve drawn. A one-site fit scores R2 = -2.2 here, i.e. worse than a flat line through the mean: the 70 µg/mL point sits below the 14 and 28 µg/mL points, which no binding curve can reproduce."),
- "AP4-11":         dict(kd=None, win=None, lo=None, hi=None, r2=None, style=None,
-                        note="No curve drawn: one VLP concentration cannot define a binding curve."),
- "AP17-4":         dict(kd=None, win=None, lo=None, hi=None, r2=None, style=None,
-                        note="No curve drawn: one VLP concentration cannot define a binding curve."),
+ "AP4-11":         dict(kd=1141.4, win=223.12, lo=812.2, hi=1470.5, r2=0.754, style="dashed",
+                        note="Window held at the Buf-2 value. The series from 0.2 to 28 µg/mL reads as no binding; the whole curve is "
+                             "carried by the single 70 µg/mL point (+12.7 mP, p = 0.04). Kd is about 16x beyond the highest VLP measured."),
+ "AP17-4":         dict(kd=None, win=None, lo=None, hi=None, r2=0.267, style=None,
+                        note="No curve drawn. No VLP amount gives a shift significantly above the free aptamer, the 70 µg/mL point included "
+                             "(+7.6 ± 4.3 mP, p = 0.18), and the fitted Kd spans 79-4245 µg/mL. Drawing a binding curve would imply binding the data do not show."),
 }
 FITX = [round(0.2 * (100/0.2) ** (i/59), 4) for i in range(60)]   # 60 log-spaced VLP values
 FITCELL = {}   # aptamer -> (sheet name, Kd cell, Window cell), so the last sheet can reuse the fit
@@ -403,11 +407,13 @@ def series_sheet(name, grids, hdr, apt_nM, fname, note=None, extra=None):
 # --- the five 20 nM titrations
 HI70 = ("From Method_SMV_and_M6-2_20261218 (same 20 nM aptamer, same pipeline): blanked with that "
         "plate's VLP-only wells. Adding it anchors the top of the curve.")
+HIAP = ("From Method_AP_and_Buf_20261218 (same 20 nM aptamer, same pipeline): blanked with that plate's "
+        "VLP-only wells in the AP binding buffer.")
 EXTRAS = {
  "Buf-2":          {"title": "Same aptamer at 20 nM, separate plate of 18 December",
                     "rows": [(56, 218.7, 9.3, 169.3), (70, 236.0, 9.0, 186.6)],
                     "note": "From Method_AP_and_Buf_20261218: blanked with the VLP-only wells at the matching VLP amount. "
-                            "See the AP4-11 sheet for that plate's map."},
+                            "The AP4-11 and AP17-4 wells of that same plate are on their own sheets."},
  "SMV25 full":     {"title": "Same aptamer at 20 nM, separate plate of 18 December",
                     "rows": [(70, 184.2, 13.5, 110.4)], "note": HI70},
  "SMV25 variable": {"title": "Same aptamer at 20 nM, separate plate of 18 December",
@@ -416,6 +422,10 @@ EXTRAS = {
                     "rows": [(70, 118.0, 4.9, 48.0)],   "note": HI70},
  "M6-2 variable":  {"title": "Same aptamer at 20 nM, separate plate of 18 December",
                     "rows": [(70, 62.8, 3.8, 10.6)],    "note": HI70},
+ "AP4-11":         {"title": "Same aptamer at 20 nM, separate plate of 18 December",
+                    "rows": [(70, 61.1, 0.5, 12.7)],    "note": HIAP},
+ "AP17-4":         {"title": "Same aptamer at 20 nM, separate plate of 18 December",
+                    "rows": [(70, 63.6, 6.7, 7.6)],     "note": HIAP},
 }
 shift_rows = {}
 for name, fname, apt_nM in FULL:
@@ -434,7 +444,7 @@ shift_rows["Beier"] = series_sheet(
     note="Run at 10 nM aptamer, not 20 nM — compare its shifts with care. Raw counts recovered from the comparison workbook; rows G and H were not used on this plate.")
 
 # ================================================================= single-point sheets
-def point_sheet(name, grids, hdr, apt_nM, fname, blocks, mapspec, note, vlp_ug=70):
+def _unused_point_sheet(name, grids, hdr, apt_nM, fname, blocks, mapspec, note, vlp_ug=70):
     ws = wb.create_sheet(name)
     ws.sheet_view.showGridLines = False
     ws.column_dimensions["A"].width = 24
@@ -512,51 +522,25 @@ def point_sheet(name, grids, hdr, apt_nM, fname, blocks, mapspec, note, vlp_ug=7
     fit_block(ws, name, cd_l + 3)
     return out
 
-AP_MAP = {}
-for j in range(3):  AP_MAP[f"A{j+1}"]  = ("S", "AP4-11 +VLP70")
-for j in range(3):  AP_MAP[f"A{j+4}"]  = ("S", "AP17-4 +VLP70")
-for j in range(3):  AP_MAP[f"A{j+7}"]  = ("AB", "AP apt buf")
-for j in range(3):  AP_MAP[f"A{j+10}"] = ("VB", "AP VLP buf")
-for j in range(3):  AP_MAP[f"B{j+1}"]  = ("A", "AP4-11 alone")
-for j in range(3):  AP_MAP[f"B{j+4}"]  = ("A", "AP17-4 alone")
-for j in range(2):  AP_MAP[f"B{j+7}"]  = ("B", "VLP70 (AP)")
-for j in range(3):  AP_MAP[f"C{j+1}"]  = ("S", "Buf-2 +VLP56")
-for j in range(3):  AP_MAP[f"C{j+4}"]  = ("S", "Buf-2 +VLP70")
-for j in range(3):  AP_MAP[f"C{j+7}"]  = ("A", "Buf-2 alone")
-for j in range(2):  AP_MAP[f"C{j+10}"] = ("B", "VLP56 (Buf-2)")
-for j in range(3):  AP_MAP[f"D{j+1}"]  = ("F", "fluor 1 nM")
-for j in range(3):  AP_MAP[f"D{j+4}"]  = ("FB", "NaOH")
-for j in range(2):  AP_MAP[f"D{j+10}"] = ("B", "VLP70 (Buf-2)")
-for j in range(3):  AP_MAP[f"E{j+1}"]  = ("AB", "Buf-2 apt buf")
-for j in range(3):  AP_MAP[f"E{j+4}"]  = ("VB", "Buf-2 VLP buf")
-
-ap_note = ("Plate of 18 December shared by AP4-11, AP17-4 and Buf-2. Only this aptamer's wells are "
-           "calculated here; the Buf-2 wells of the same plate appear on the Buf-2 sheet.")
-ap_rows = point_sheet("AP4-11", hi_ap[0], hi_ap[1], 20, "9d8d7f8a-Method_AP_and_Buf_20261218_195441.xlsx",
-    [("AP4-11 alone", ["B1","B2","B3"], ["A10","A11","A12"]),
-     ("AP4-11 + 70 µg/mL VLP", ["A1","A2","A3"], ["B7","B8"])], AP_MAP, ap_note)
-ap17_rows = point_sheet("AP17-4", hi_ap[0], hi_ap[1], 20, "9d8d7f8a-Method_AP_and_Buf_20261218_195441.xlsx",
-    [("AP17-4 alone", ["B4","B5","B6"], ["A10","A11","A12"]),
-     ("AP17-4 + 70 µg/mL VLP", ["A4","A5","A6"], ["B7","B8"])], AP_MAP, ap_note)
-
 # ================================================================= All aptamers + chart
 al = wb.create_sheet("All aptamers")
 al.sheet_view.showGridLines = False
 al.column_dimensions["A"].width = 16
 for c in "BCDEFGHI": al.column_dimensions[c].width = 15
-put(al, "A1", "All aptamers — shift above free aptamer against VLP", TITLE)
+put(al, "A1", "All aptamers at 20 nM — shift above free aptamer against VLP", TITLE)
 put(al, "A2", "Every value is pulled live from the aptamer sheet named in its column header. "
               "Comparing shifts rather than absolute mP removes the G factor and each aptamer's own label brightness.", NOTE)
+put(al, "A3", "All seven are at 20 nM aptamer over 0.2–70 µg/mL VLP. Beier is left out: it was run at 10 nM and only to 28 µg/mL, "
+              "so it is not comparable with these. Its data are on its own sheet.", NOTE)
 
 COLS = [("Buf-2", "Buf-2", 20), ("SMV25 full", "SMV25 full", 20), ("SMV25 variable", "SMV25 variable", 20),
-        ("M6-2 full", "M6-2 full", 20), ("M6-2 variable", "M6-2 variable", 20), ("Beier", "Beier", 10)]
+        ("M6-2 full", "M6-2 full", 20), ("M6-2 variable", "M6-2 variable", 20),
+        ("AP4-11", "AP4-11", 20), ("AP17-4", "AP17-4", 20)]
 XV = sorted(set(SERIES)) + [56, 70]
 hdr_row = 5
 put(al, f"A{hdr_row}", "VLP (µg/mL)", HEAD, fill=HFILL, align="center", border=BOX)
 for j, (lab, sheet, nM) in enumerate(COLS):
     put(al, f"{CL(2+j)}{hdr_row}", f"{lab} ({nM} nM)", HEAD, fill=HFILL, align="center", border=BOX)
-put(al, f"{CL(2+len(COLS))}{hdr_row}", "AP4-11 (20 nM)", HEAD, fill=HFILL, align="center", border=BOX)
-put(al, f"{CL(3+len(COLS))}{hdr_row}", "AP17-4 (20 nM)", HEAD, fill=HFILL, align="center", border=BOX)
 
 for i, x in enumerate(XV):
     rw = hdr_row + 1 + i
@@ -565,19 +549,13 @@ for i, x in enumerate(XV):
         src = shift_rows[sheet].get(x)
         v = f"='{sheet}'!T{src}" if src else None
         put(al, f"{CL(2+j)}{rw}", v, F(size=9), fmt="0.0", border=BOX)
-    if x == 70:
-        put(al, f"{CL(2+len(COLS))}{rw}", f"='AP4-11'!S{list(ap_rows.values())[0]}", F(size=9), fmt="0.0", border=BOX)
-        put(al, f"{CL(3+len(COLS))}{rw}", f"='AP17-4'!S{list(ap17_rows.values())[0]}", F(size=9), fmt="0.0", border=BOX)
-    else:
-        put(al, f"{CL(2+len(COLS))}{rw}", None, F(size=9), border=BOX)
-        put(al, f"{CL(3+len(COLS))}{rw}", None, F(size=9), border=BOX)
 last_row = hdr_row + len(XV)
 
 # fit parameters, beside the data table
 put(al, "K4", "One-site fit — shift = Window × VLP / (Kd + VLP)", H2)
 for j, h in enumerate(["Aptamer", "Kd (µg/mL)", "95 % CI", "Window (mP)", "R²", "Curve"]):
     put(al, f"{CL(11+j)}{hdr_row}", h, HEAD, fill=HFILL, align="center", border=BOX)
-fit_order = ["Buf-2", "SMV25 full", "M6-2 full", "SMV25 variable", "Beier", "M6-2 variable", "AP4-11", "AP17-4"]
+fit_order = ["Buf-2", "SMV25 full", "M6-2 full", "SMV25 variable", "AP4-11", "M6-2 variable", "AP17-4"]
 for n, nm in enumerate(fit_order):
     f = FIT[nm]; rw = hdr_row + 1 + n
     put(al, f"K{rw}", nm, F(size=9), border=BOX)
@@ -591,7 +569,7 @@ put(al, f"K{hdr_row+len(fit_order)+2}", "Fitted by least squares on this workboo
 put(al, f"K{hdr_row+len(fit_order)+3}", "\"extrapolated\" = the fitted Kd lies beyond the highest VLP measured, so that curve is drawn dashed.", NOTE)
 
 # dense fitted curves, pulled live from each aptamer sheet's own Kd and Window cells
-FITTED = [nm for nm in ["Buf-2", "SMV25 full", "M6-2 full", "SMV25 variable", "Beier"] if nm in FITCELL]
+FITTED = [nm for nm in ["Buf-2", "SMV25 full", "M6-2 full", "SMV25 variable", "AP4-11"] if nm in FITCELL]
 fg = 4
 put(al, f"AA{fg}", "Fitted curves (feed the chart)", H2)
 put(al, f"AA{fg+1}", "VLP", HEAD, fill=HFILL, align="center", border=BOX)
@@ -608,7 +586,7 @@ fg_last = fg + 1 + len(FITX)
 put(al, f"A{last_row+2}", "Every aptamer on one pair of axes — the chart below:", H2)
 
 ch = ScatterChart()
-ch.title = "GII.4 VLP binding — measured points with one-site fits"
+ch.title = "GII.4 VLP binding of all aptamers at 20 nM — measured points with one-site fits"
 ch.style = 2
 ch.x_axis.title = "VLP (µg/mL)"
 ch.y_axis.title = "Shift above free aptamer (mP)"
@@ -621,9 +599,9 @@ ch.roundedCorners = False
 ch.x_axis.delete = False
 ch.y_axis.delete = False
 xref = Reference(al, min_col=1, min_row=hdr_row + 1, max_row=last_row)
-PAL = ["257DE0", "F47230", "F47230", "00B894", "00B894", "F2A600", "EE7FAC", "008A17"]
-DATA_NAMES = [c[0] for c in COLS] + ["AP4-11", "AP17-4"]
-for j in range(len(COLS) + 2):
+PAL = ["257DE0", "F47230", "F47230", "00B894", "00B894", "EE7FAC", "008A17"]
+DATA_NAMES = [c[0] for c in COLS]
+for j in range(len(COLS)):
     yref = Reference(al, min_col=2 + j, min_row=hdr_row, max_row=last_row)
     sd = Series(yref, xref, title_from_data=True)
     sd.marker = Marker(symbol="triangle" if j in (2, 4) else "circle", size=7)
@@ -655,9 +633,9 @@ al.add_chart(ch, f"A{last_row+3}")
 fn = last_row + 34
 put(al, f"A{fn}",   "Markers are measured means; lines are the one-site fits in the table above. A dashed line means the fitted "
                     "Kd lies beyond the highest VLP measured, so that part of the curve is extrapolation.", NOTE)
-put(al, f"A{fn+1}", "M6-2 variable, AP4-11 and AP17-4 are drawn as points with no curve: see the Curve column above for why.", NOTE)
+put(al, f"A{fn+1}", "M6-2 variable and AP17-4 are drawn as points with no curve: see the Curve column above for why.", NOTE)
 put(al, f"A{fn+2}", "Blank cells in the table mean that VLP amount was not measured for that aptamer, not that the shift was zero. "
-                    "Beier was run at 10 nM aptamer; every other aptamer at 20 nM.", NOTE)
+                    "Beier was run at 10 nM aptamer and only to 28 µg/mL; every other aptamer at 20 nM, 0.2 to 70 µg/mL.", NOTE)
 al.freeze_panes = "A6"
 
 wb.save(OUT)
