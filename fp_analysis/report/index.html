@@ -116,7 +116,7 @@ figcaption b{font-family:var(--mono);font-size:.78rem;font-weight:500;color:var(
 table{border-collapse:collapse;width:100%;font-size:.88rem;min-width:34rem}
 th,td{padding:9px 14px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
 th:first-child,td:first-child{text-align:left;white-space:normal;min-width:11rem}
-thead th{font-size:.73rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);font-weight:500;
+thead th{font-size:.78rem;letter-spacing:.02em;color:var(--ink-2);font-weight:600;
   border-bottom:1px solid var(--ink-2)}
 tbody tr:last-child td{border-bottom:0}
 td.v{font-family:var(--mono)}
@@ -156,14 +156,14 @@ footer p{margin:0 0 8px}
   <div class="meta">
     <span><b>Platform</b> Tecan Spark 20M</span>
     <span><b>Target</b> Norovirus GII.4 VLP</span>
-    <span><b>Plates</b> 11, Nov–Dec 2026</span>
+    <span><b>Plates</b> 13, Nov–Dec 2026</span>
   </div>
 </header>
 
 <div class="summary">
   <h2>What the data show</h2>
   <ol>
-    <li><strong>A clear binding hierarchy.</strong> At one fixed condition — 20 nM aptamer, 70 µg/mL VLP — Buf-2 binds <span class="num-i">84 %</span> of the aptamer, SMV25 full length <span class="num-i">49 %</span>, M6-2 full length <span class="num-i">22 %</span>. The remaining four constructs stay at or below <span class="num-i">9 %</span>.</li>
+    <li><strong>A clear binding hierarchy.</strong> All seven constructs were titrated at 20 nM aptamer across 0.2–70 µg/mL VLP. At the top of that range Buf-2 binds <span class="num-i">84 %</span> of the aptamer, SMV25 full length <span class="num-i">49 %</span> and M6-2 full length <span class="num-i">22 %</span>; the remaining four stay at or below <span class="num-i">9 %</span> and three of them never leave the noise.</li>
     <li><strong>The constant regions matter.</strong> Both full-length aptamers bind several times better than their variable regions alone (SMV25 <span class="num-i">+110</span> vs <span class="num-i">+19 mP</span>; M6-2 <span class="num-i">+48</span> vs <span class="num-i">+11 mP</span>).</li>
     <li><strong>Buf-2 does not behave as a 1:1 ligand.</strong> Its apparent affinity weakens about tenfold when the aptamer is raised from 5 to 20 nM. A true K<sub>d</sub> cannot do that; a ligand competing for a limited number of sites on a particle can.</li>
     <li><strong>Beier, the tightest binder in the literature, shows nothing here</strong> at any pH from 6 to 7.5 — a format-dependent result worth reporting on its own.</li>
@@ -222,11 +222,11 @@ footer p{margin:0 0 8px}
 
 <section id="titrations">
   <h2><span class="num">03</span>The full titration series</h2>
-  <p class="lede">Twelve VLP concentrations from 0.2 to 28 µg/mL, three wells each, with two VLP-only blank wells per concentration. The single-point measurements at 56 and 70 µg/mL extend the three binding curves to the right.</p>
+  <p class="lede">Every one of the seven constructs now has a complete titration at 20 nM aptamer: twelve VLP concentrations from 0.2 to 28 µg/mL, three wells each with two VLP-only blank wells per concentration, extended to 70 µg/mL by the complementary plates. One aptamer concentration, one VLP range, one pipeline.</p>
 
   <figure>
-    <div class="plate"><img src="fig/02-all-plates.png" alt="Two stacked line charts of polarization shift against VLP concentration on a logarithmic axis for every plate run, with a zoomed lower panel for the weak binders."></div>
-    <figcaption><b>Fig 3</b> Every plate, plotted as the shift above its own free aptamer. Line style encodes aptamer concentration (dashed 5 nM, dotted 10 nM, solid 20 nM); hollow markers are variable regions. The lower panel is the same data, rescaled.</figcaption>
+    <div class="plate"><img src="fig/02-all-20nM-curves.png" alt="Binding curves of seven aptamers against VLP concentration on a logarithmic axis, with error bars and fitted one-site curves, and an inset rescaled for the weak binders."></div>
+    <figcaption><b>Fig 3</b> All seven constructs at 20 nM across 0.2–70 µg/mL. Markers are measured means ± SD; lines are one-site fits, solid across the measured range and dashed beyond it. Circles are full-length aptamers, triangles variable regions. The grey band is ±2 SD of the free aptamer — the level below which a shift is noise. The inset is the same data, rescaled.</figcaption>
   </figure>
 
   <div class="scroller">
@@ -238,10 +238,33 @@ footer p{margin:0 0 8px}
       <tr class="hi"><td>M6-2 full length</td><td class="v">−3</td><td class="v">+5</td><td class="v">+17</td><td class="v">+27</td><td class="v">—</td><td class="v">+48</td></tr>
       <tr><td>SMV25 variable region</td><td class="v">−3</td><td class="v">+2</td><td class="v">+2</td><td class="v">+10</td><td class="v">—</td><td class="v">+19</td></tr>
       <tr><td>M6-2 variable region</td><td class="v">+2</td><td class="v">+13</td><td class="v">+18</td><td class="v">+17</td><td class="v">—</td><td class="v">+11</td></tr>
+      <tr><td>AP4-11</td><td class="v">+4</td><td class="v">+2</td><td class="v">+5</td><td class="v">+5</td><td class="v">—</td><td class="v">+13</td></tr>
+      <tr><td>AP17-4</td><td class="v">+1</td><td class="v">−2</td><td class="v">+2</td><td class="v">+2</td><td class="v">—</td><td class="v">+8</td></tr>
     </tbody>
   </table>
   </div>
-  <p class="tcap">Table 2. Shift above free aptamer (mP) across the series, all at 20 nM aptamer. The 56 and 70 µg/mL columns are the single-point complementary tests.</p>
+  <p class="tcap">Table 2. Shift above free aptamer (mP) across the series, all at 20 nM aptamer. The 56 and 70 µg/mL columns come from the complementary plates of 18 December.</p>
+
+  <h3>What the curves fit to</h3>
+  <p>Fitting each series to <span class="num-i">shift = window × VLP / (K<sub>d</sub> + VLP)</span> separates the three constructs that bind from the four that do not — but only the first two numbers below are measurements in any useful sense.</p>
+
+  <div class="scroller">
+  <table>
+    <thead><tr><th>Construct</th><th>K<sub>d</sub> (µg/mL)</th><th>95 % CI</th><th>Window</th><th>R²</th><th>Curve</th></tr></thead>
+    <tbody>
+      <tr class="hi"><td>Buf-2</td><td class="v">34</td><td class="v">26 – 42</td><td class="v">276 fitted</td><td class="v">0.992</td><td><span class="tag yes">measured</span></td></tr>
+      <tr class="hi"><td>SMV25 full length</td><td class="v">89</td><td class="v">73 – 105</td><td class="v">223 fixed</td><td class="v">0.950</td><td><span class="tag yes">measured</span></td></tr>
+      <tr class="hi"><td>M6-2 full length</td><td class="v">240</td><td class="v">204 – 276</td><td class="v">223 fixed</td><td class="v">0.945</td><td><span class="tag">extrapolated</span></td></tr>
+      <tr><td>SMV25 variable region</td><td class="v">732</td><td class="v">574 – 890</td><td class="v">223 fixed</td><td class="v">0.861</td><td><span class="tag">extrapolated</span></td></tr>
+      <tr><td>AP4-11</td><td class="v">1141</td><td class="v">812 – 1471</td><td class="v">223 fixed</td><td class="v">0.754</td><td><span class="tag">extrapolated</span></td></tr>
+      <tr><td>M6-2 variable region</td><td class="v">—</td><td class="v">—</td><td class="v">—</td><td class="v">−2.20</td><td><span class="tag no">none</span></td></tr>
+      <tr><td>AP17-4</td><td class="v">—</td><td class="v">—</td><td class="v">—</td><td class="v">+0.27</td><td><span class="tag no">none</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="tcap">Table 3. One-site fits to the 20 nM series. Only Buf-2 reaches a plateau, so only its window is fitted; every other window is held at Buf-2's 223 mP.</p>
+
+  <p><strong>M6-2 variable region and AP17-4 are given no curve at all.</strong> A one-site model scores R² = −2.20 on M6-2 variable, meaning it fits worse than a flat line through the mean: that construct's 70 µg/mL point falls <em>below</em> its 14 and 28 µg/mL points, a shape no binding curve produces. AP17-4 shows no shift significantly above its free aptamer at any VLP amount, its 70 µg/mL point included, and its fitted K<sub>d</sub> spans 79–4245 µg/mL. Drawing a curve through either would assert binding the data do not contain.</p>
 
   <h3>The two high-VLP plates</h3>
   <figure>
@@ -256,7 +279,7 @@ footer p{margin:0 0 8px}
 
   <div class="note caution">
     <span class="label">What cannot be claimed</span>
-    <p>Only Buf-2 approaches a plateau. Without one, the full free-to-bound window of SMV25 and M6-2 is unknown, and any K<sub>d</sub> fitted for them is an extrapolation resting on Buf-2's window rather than a measurement. They are reported here as shifts at stated VLP concentrations, and no K<sub>d</sub> is quoted for them.</p>
+    <p>Only Buf-2 approaches a plateau, and its K<sub>d</sub> of 34 µg/mL is the only one in Table 3 that rests on its own full curve. Every other value in that column inherits Buf-2's window, and all but SMV25 full length sit beyond 70 µg/mL — the highest VLP measured — so the curve past the data is model rather than measurement. Treat them as an order of magnitude and a ranking, never as affinity constants. The shift at a stated VLP amount is the defensible number.</p>
   </div>
 </section>
 
@@ -278,7 +301,7 @@ footer p{margin:0 0 8px}
     </tbody>
   </table>
   </div>
-  <p class="tcap">Table 3. Full length against variable region at 70 µg/mL VLP, 20 nM aptamer.</p>
+  <p class="tcap">Table 4. Full length against variable region at 70 µg/mL VLP, 20 nM aptamer.</p>
 
   <p>Both differences exceed ten standard errors. The constant regions are routinely trimmed from selected aptamers on the assumption that they are inert scaffolding left over from the SELEX primers. In these two sequences they are not: they either contact the target or stabilize the fold that does. Any truncation work on SMV25 or M6-2 should treat the full-length sequence as the reference construct.</p>
 </section>
@@ -303,7 +326,7 @@ footer p{margin:0 0 8px}
     </tbody>
   </table>
   </div>
-  <p class="tcap">Table 4. The same aptamer, the same VLP stock, two aptamer concentrations.</p>
+  <p class="tcap">Table 5. The same aptamer, the same VLP stock, two aptamer concentrations.</p>
 
   <p>A dissociation constant is a property of the interaction and cannot depend on how much ligand is added. A fitted number can, when the model behind the fit is wrong. The fit used here treats every VP1 subunit as one independent binding site, which converts VLP mass into site concentration at 17.14 nM VP1 per µg/mL. If the true number of usable sites per particle is far smaller than the VP1 copy number, then at 20 nM the aptamer is competing for a site pool of comparable size, the curve is pushed to higher VLP, and the fitted K<sub>d</sub> inflates.</p>
 
@@ -337,7 +360,7 @@ footer p{margin:0 0 8px}
     </tbody>
   </table>
   </div>
-  <p class="tcap">Table 5. Beier, 20 nM, 5.5 µg/mL VLP, three wells per condition.</p>
+  <p class="tcap">Table 6. Beier, 20 nM, 5.5 µg/mL VLP, three wells per condition.</p>
 
   <p>Two features stand out. First, Beier's free polarization is unusually high at 95–131 mP, against 42–75 mP for every other construct of similar length. Something restricts the label. Folding the sequence with DNA parameters places a hairpin closing at positions 3–4, leaving roughly two nucleotides of flexible tether at the 5′ FAM, where Buf-2's G-quadruplex core begins at position 7 and leaves a six-nucleotide tail. A restricted label raises the baseline and compresses the window available for a binding signal.</p>
 
@@ -365,7 +388,7 @@ footer p{margin:0 0 8px}
     </tbody>
   </table>
   </div>
-  <p class="tcap">Table 6. Checks applied to every plate in this report.</p>
+  <p class="tcap">Table 7. Checks applied to every plate in this report.</p>
 
   <p>The fluorescein control is the one check that does not currently work. At 1 nM its net signal is about twice the buffer blank, so three wells return anything from −13 to +29 mP and the control cannot distinguish a healthy plate from a sick one. It is not used in any calculation here — the G factor comes from a dedicated 24-well calibration — but raising the control to 5 nM would make it informative.</p>
 
@@ -375,11 +398,11 @@ footer p{margin:0 0 8px}
 <section id="limits">
   <h2><span class="num">08</span>Limitations</h2>
   <ul>
-    <li><strong>No plateau except for Buf-2.</strong> SMV25 and M6-2 are reported as shifts, not as K<sub>d</sub> values. Reaching their plateaus would require VLP concentrations several times higher than 70 µg/mL.</li>
+    <li><strong>No plateau except for Buf-2.</strong> Reaching the others' plateaus would require VLP concentrations several times higher than 70 µg/mL, which is why their windows are borrowed rather than measured.</li>
     <li><strong>Percentages carry Buf-2's window.</strong> The 223 mP free-to-bound window is measured for Buf-2 and assumed for the others. A construct whose label environment differs will have a different window, and its % bound will be wrong in proportion.</li>
     <li><strong>The Buf-2 concentration dependence is unexplained.</strong> Limited binding sites and a change between experiment days both remain open.</li>
     <li><strong>Beier is missing from the one-condition comparison</strong> and has only been tested at 5.5 µg/mL, where the assay is underpowered.</li>
-    <li><strong>AP4-11 and AP17-4 were first run at 5 nM</strong>, where signal over blank was 3–6 ×. Their 20 nM measurements at 70 µg/mL are the ones used here.</li>
+    <li><strong>Five of the seven K<sub>d</sub> values lie beyond the measured range.</strong> Only Buf-2 and SMV25 full length have a fitted K<sub>d</sub> within reach of the data; the rest extrapolate from a curve that never leaves its early rise.</li>
     <li><strong>Three wells per condition.</strong> Adequate for shifts above about 15 mP, marginal below that. Free-aptamer baselines in particular would benefit from six.</li>
     <li><strong>One VLP preparation throughout.</strong> Nothing in this dataset distinguishes aptamer properties from properties of this particular VLP lot.</li>
   </ul>
