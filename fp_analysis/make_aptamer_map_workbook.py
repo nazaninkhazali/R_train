@@ -14,6 +14,7 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter as CL
 from openpyxl.chart import ScatterChart, Reference, Series
 from openpyxl.chart.marker import Marker
+from openpyxl.chart.legend import LegendEntry
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "results/comparison/Aptamer_binding_maps_and_curves.xlsx"
 UP  = "/root/.claude/uploads/91b504f5-2674-5852-a1ef-8e73b2c457e3/"
@@ -86,7 +87,62 @@ APT_COLOR = {"Buf-2": "257DE0", "SMV25 full": "F47230", "SMV25 variable": "F4723
              "M6-2 full": "00B894", "M6-2 variable": "00B894", "Beier": "F2A600",
              "AP4-11": "EE7FAC", "AP17-4": "008A17"}
 
-def curve_chart(ws, name, hdr_row, last_row, anchor, logx=True, xmax=100):
+# One-site fits, shift = Window x VLP / (Kd + VLP), by least squares on this workbook's own
+# numbers (scipy curve_fit). Buf-2 reaches a plateau so BOTH its window and Kd are fitted; for
+# every other aptamer the window is held at the Buf-2 value because its own plateau is unknown.
+#   style "solid"  = Kd inside or near the measured range, the fit is a measurement
+#   style "dashed" = Kd far beyond the highest VLP tested, the curve is an extrapolation
+#   style None     = no fit drawn (see the reason on the sheet)
+FIT = {
+ "Buf-2":          dict(kd=34.0,  win=275.8, lo=26.3,  hi=41.8,   r2=0.992, style="solid",
+                        note="Both the window and Kd are fitted: this series reaches 84 % bound, so the plateau is in the data."),
+ "SMV25 full":     dict(kd=89.1,  win=223.12, lo=72.9, hi=105.4,  r2=0.950, style="solid",
+                        note="Window held at the Buf-2 value. Kd is above the highest VLP tested (70 µg/mL), so treat it as an order of magnitude, not a measured constant."),
+ "M6-2 full":      dict(kd=239.9, win=223.12, lo=204.0, hi=275.8, r2=0.945, style="dashed",
+                        note="Window held at the Buf-2 value. Kd is roughly 3x beyond the highest VLP tested, so the curve above 70 µg/mL is extrapolation."),
+ "SMV25 variable": dict(kd=731.8, win=223.12, lo=574.1, hi=889.6, r2=0.861, style="dashed",
+                        note="Window held at the Buf-2 value. Kd is about 10x beyond the highest VLP tested; the fit mostly reflects the single 70 µg/mL point."),
+ "Beier":          dict(kd=361.4, win=223.12, lo=189.4, hi=533.3, r2=0.603, style="dashed",
+                        note="Window held at the Buf-2 value, and this plate ran at 10 nM aptamer. R2 0.60 on data that barely leaves the noise: the curve is indicative only."),
+ "M6-2 variable":  dict(kd=None, win=None, lo=None, hi=None, r2=-2.204, style=None,
+                        note="No curve drawn. A one-site fit scores R2 = -2.2 here, i.e. worse than a flat line through the mean: the 70 µg/mL point sits below the 14 and 28 µg/mL points, which no binding curve can reproduce."),
+ "AP4-11":         dict(kd=None, win=None, lo=None, hi=None, r2=None, style=None,
+                        note="No curve drawn: one VLP concentration cannot define a binding curve."),
+ "AP17-4":         dict(kd=None, win=None, lo=None, hi=None, r2=None, style=None,
+                        note="No curve drawn: one VLP concentration cannot define a binding curve."),
+}
+FITX = [round(0.2 * (100/0.2) ** (i/59), 4) for i in range(60)]   # 60 log-spaced VLP values
+FITCELL = {}   # aptamer -> (sheet name, Kd cell, Window cell), so the last sheet can reuse the fit
+
+def fit_block(ws, name, top, xcol="AL", ycol="AM"):
+    """Fit parameters (editable) plus the dense curve the chart draws. Returns (hdr,last) or None."""
+    f = FIT.get(name)
+    put(ws, f"W{top}", "One-site fit", H2)
+    if not f or f["style"] is None:
+        put(ws, f"W{top+1}", f["note"] if f else "No fit.", NOTE)
+        return None
+    put(ws, f"W{top+1}", "Kd (µg/mL)", F(bold=True, size=9))
+    put(ws, f"X{top+1}", f["kd"], INPUTF, fmt="0.0", fill=INFILL, align="center", border=BOX)
+    put(ws, f"W{top+2}", "Window (mP)", F(bold=True, size=9))
+    put(ws, f"X{top+2}", f["win"], INPUTF, fmt="0.0", fill=INFILL, align="center", border=BOX)
+    put(ws, f"W{top+3}", "95 % CI on Kd", F(bold=True, size=9))
+    put(ws, f"X{top+3}", f"{f['lo']:.0f} – {f['hi']:.0f}", F(size=9), align="center", border=BOX)
+    put(ws, f"W{top+4}", "R²", F(bold=True, size=9))
+    put(ws, f"X{top+4}", f["r2"], F(size=9), fmt="0.000", align="center", border=BOX)
+    put(ws, f"W{top+5}", "shift = Window × VLP / (Kd + VLP). Change Kd or Window above and the fitted curve moves.", NOTE)
+    put(ws, f"W{top+6}", f["note"], NOTE)
+    kd, win = f"$X${top+1}", f"$X${top+2}"
+    FITCELL[name] = (ws.title, f"$X${top+1}", f"$X${top+2}")
+    put(ws, f"{xcol}{top}", "VLP", HEAD, fill=HFILL, align="center", border=BOX)
+    put(ws, f"{ycol}{top}", "fitted shift", HEAD, fill=HFILL, align="center", border=BOX)
+    for i, x in enumerate(FITX):
+        r = top + 1 + i
+        put(ws, f"{xcol}{r}", x, F(size=8), fmt="0.00")
+        put(ws, f"{ycol}{r}", f"={win}*{xcol}{r}/({kd}+{xcol}{r})", F(size=8), fmt="0.0")
+    return top, top + len(FITX)
+
+def curve_chart(ws, name, hdr_row, last_row, anchor, logx=True, xmax=100, fit=None,
+                xcol=38, ycol=39):
     """Line chart of the sheet's own shift-against-VLP helper block (cols W and X)."""
     ch = ScatterChart()
     ch.title = f"{name} — shift above free aptamer"
@@ -109,12 +165,23 @@ def curve_chart(ws, name, hdr_row, last_row, anchor, logx=True, xmax=100):
     yref = Reference(ws, min_col=24, min_row=hdr_row,     max_row=last_row)
     s = Series(yref, xref, title_from_data=True)
     s.marker = Marker(symbol="triangle" if "variable" in name else "circle", size=7)
-    s.graphicalProperties.line.solidFill = col
-    s.graphicalProperties.line.width = 22000
     s.marker.graphicalProperties.solidFill = col
     s.marker.graphicalProperties.line.solidFill = col
+    s.graphicalProperties.line.noFill = True          # measured points only
     s.smooth = False
     ch.series.append(s)
+    if fit:
+        fh, fl = fit
+        fx = Reference(ws, min_col=xcol, min_row=fh + 1, max_row=fl)
+        fy = Reference(ws, min_col=ycol, min_row=fh + 1, max_row=fl)
+        fs = Series(fy, fx, title=f"{name} fit")
+        fs.marker = Marker(symbol="none")
+        fs.graphicalProperties.line.solidFill = col
+        fs.graphicalProperties.line.width = 20000
+        if FIT[name]["style"] == "dashed":
+            fs.graphicalProperties.line.dashStyle = "dash"
+        fs.smooth = True
+        ch.series.append(fs)
     for t in (ch.title, ch.x_axis.title, ch.y_axis.title):
         if t is not None: t.overlay = False
     ch.legend = None
@@ -329,17 +396,31 @@ def series_sheet(name, grids, hdr, apt_nM, fname, note=None, extra=None):
         put(ws, f"O{er+2+len(extra['rows'])}", extra["note"], NOTE)
 
     cd_h, cd_l = chart_data_block(ws, sr, [(x, f"=T{srows[x]}") for x in sorted(srows)])
-    curve_chart(ws, name, cd_h, cd_l, f"Z{sr}", logx=True, xmax=100 if 56 in srows else 50)
+    fit = fit_block(ws, name, cd_l + 3)
+    curve_chart(ws, name, cd_h, cd_l, f"Z{sr}", logx=True, xmax=100, fit=fit)
     return srows
 
 # --- the five 20 nM titrations
-BUF2_EXTRA = {"title": "Same aptamer at 20 nM, separate plate of 18 December",
-              "rows": [(56, 218.7, 9.3, 169.3), (70, 236.0, 9.0, 186.6)],
-              "note": "From Method_AP_and_Buf_20261218: blanked with the VLP-only wells at the matching VLP amount. See the AP4-11 sheet for that plate's map."}
+HI70 = ("From Method_SMV_and_M6-2_20261218 (same 20 nM aptamer, same pipeline): blanked with that "
+        "plate's VLP-only wells. Adding it anchors the top of the curve.")
+EXTRAS = {
+ "Buf-2":          {"title": "Same aptamer at 20 nM, separate plate of 18 December",
+                    "rows": [(56, 218.7, 9.3, 169.3), (70, 236.0, 9.0, 186.6)],
+                    "note": "From Method_AP_and_Buf_20261218: blanked with the VLP-only wells at the matching VLP amount. "
+                            "See the AP4-11 sheet for that plate's map."},
+ "SMV25 full":     {"title": "Same aptamer at 20 nM, separate plate of 18 December",
+                    "rows": [(70, 184.2, 13.5, 110.4)], "note": HI70},
+ "SMV25 variable": {"title": "Same aptamer at 20 nM, separate plate of 18 December",
+                    "rows": [(70, 73.1, 3.8, 19.4)],    "note": HI70},
+ "M6-2 full":      {"title": "Same aptamer at 20 nM, separate plate of 18 December",
+                    "rows": [(70, 118.0, 4.9, 48.0)],   "note": HI70},
+ "M6-2 variable":  {"title": "Same aptamer at 20 nM, separate plate of 18 December",
+                    "rows": [(70, 62.8, 3.8, 10.6)],    "note": HI70},
+}
 shift_rows = {}
 for name, fname, apt_nM in FULL:
     g, hdr = plates[name][0], plates[name][1]
-    extra = BUF2_EXTRA if name == "Buf-2" else None
+    extra = EXTRAS.get(name)
     shift_rows[name] = series_sheet(name, g, hdr, apt_nM, fname, extra=extra)
 
 # --- Beier (1 Dec, 10 nM) rebuilt from the stored raw counts
@@ -428,8 +509,7 @@ def point_sheet(name, grids, hdr, apt_nM, fname, blocks, mapspec, note, vlp_ug=7
     vlp_row = list(out.values())[0]
     cd_h, cd_l = chart_data_block(ws, sr, [(0, 0), (vlp_ug, f"=S{vlp_row}")])
     curve_chart(ws, name, cd_h, cd_l, f"Z{sr}", logx=False, xmax=80)
-    put(ws, f"W{sr+5}", "Only one VLP amount was measured for this aptamer, so the chart "
-                        "joins the free aptamer to that single point rather than tracing a curve.", NOTE)
+    fit_block(ws, name, cd_l + 3)
     return out
 
 AP_MAP = {}
@@ -493,47 +573,91 @@ for i, x in enumerate(XV):
         put(al, f"{CL(3+len(COLS))}{rw}", None, F(size=9), border=BOX)
 last_row = hdr_row + len(XV)
 
+# fit parameters, beside the data table
+put(al, "K4", "One-site fit — shift = Window × VLP / (Kd + VLP)", H2)
+for j, h in enumerate(["Aptamer", "Kd (µg/mL)", "95 % CI", "Window (mP)", "R²", "Curve"]):
+    put(al, f"{CL(11+j)}{hdr_row}", h, HEAD, fill=HFILL, align="center", border=BOX)
+fit_order = ["Buf-2", "SMV25 full", "M6-2 full", "SMV25 variable", "Beier", "M6-2 variable", "AP4-11", "AP17-4"]
+for n, nm in enumerate(fit_order):
+    f = FIT[nm]; rw = hdr_row + 1 + n
+    put(al, f"K{rw}", nm, F(size=9), border=BOX)
+    put(al, f"L{rw}", f["kd"] if f["kd"] else "—", F(size=9), fmt="0.0" if f["kd"] else "General", align="center", border=BOX)
+    put(al, f"M{rw}", f"{f['lo']:.0f} – {f['hi']:.0f}" if f["lo"] else "—", F(size=9), align="center", border=BOX)
+    put(al, f"N{rw}", f["win"] if f["win"] else "—", F(size=9), fmt="0.0" if f["win"] else "General", align="center", border=BOX)
+    put(al, f"O{rw}", f["r2"] if f["r2"] is not None else "—", F(size=9), fmt="0.000" if f["r2"] is not None else "General", align="center", border=BOX)
+    put(al, f"P{rw}", {"solid": "measured", "dashed": "extrapolated", None: "none"}[f["style"]], F(size=9), align="center", border=BOX)
+put(al, f"K{hdr_row+len(fit_order)+2}", "Fitted by least squares on this workbook's own shifts. Only Buf-2 reaches a plateau, so only its "
+    "window is fitted; the rest are held at the Buf-2 window of 223 mP, which makes their Kd an order of magnitude, not a constant.", NOTE)
+put(al, f"K{hdr_row+len(fit_order)+3}", "\"extrapolated\" = the fitted Kd lies beyond the highest VLP measured, so that curve is drawn dashed.", NOTE)
+
+# dense fitted curves, pulled live from each aptamer sheet's own Kd and Window cells
+FITTED = [nm for nm in ["Buf-2", "SMV25 full", "M6-2 full", "SMV25 variable", "Beier"] if nm in FITCELL]
+fg = 4
+put(al, f"AA{fg}", "Fitted curves (feed the chart)", H2)
+put(al, f"AA{fg+1}", "VLP", HEAD, fill=HFILL, align="center", border=BOX)
+for j, nm in enumerate(FITTED):
+    put(al, f"{CL(28+j)}{fg+1}", nm, HEAD, fill=HFILL, align="center", border=BOX)
+for i, x in enumerate(FITX):
+    rw = fg + 2 + i
+    put(al, f"AA{rw}", x, F(size=8), fmt="0.00")
+    for j, nm in enumerate(FITTED):
+        sh, kd, win = FITCELL[nm]
+        put(al, f"{CL(28+j)}{rw}", f"='{sh}'!{win}*$AA{rw}/('{sh}'!{kd}+$AA{rw})", F(size=8), fmt="0.0")
+fg_last = fg + 1 + len(FITX)
+
 put(al, f"A{last_row+2}", "Every aptamer on one pair of axes — the chart below:", H2)
 
 ch = ScatterChart()
-ch.title = "Shift above free aptamer against VLP concentration"
+ch.title = "GII.4 VLP binding — measured points with one-site fits"
 ch.style = 2
 ch.x_axis.title = "VLP (µg/mL)"
 ch.y_axis.title = "Shift above free aptamer (mP)"
 ch.x_axis.scaling.logBase = 10
 ch.x_axis.scaling.min = 0.15
 ch.x_axis.scaling.max = 100
+ch.y_axis.scaling.min = -20
 ch.height, ch.width = 15, 29
 ch.roundedCorners = False
 ch.x_axis.delete = False
 ch.y_axis.delete = False
 xref = Reference(al, min_col=1, min_row=hdr_row + 1, max_row=last_row)
 PAL = ["257DE0", "F47230", "F47230", "00B894", "00B894", "F2A600", "EE7FAC", "008A17"]
+DATA_NAMES = [c[0] for c in COLS] + ["AP4-11", "AP17-4"]
 for j in range(len(COLS) + 2):
     yref = Reference(al, min_col=2 + j, min_row=hdr_row, max_row=last_row)
-    s = Series(yref, xref, title_from_data=True)
-    s.marker = Marker(symbol="circle" if j not in (2, 4) else "triangle", size=7)
-    s.graphicalProperties.line.solidFill = PAL[j]
-    s.graphicalProperties.line.width = 22000
-    s.marker.graphicalProperties.solidFill = PAL[j]
-    s.marker.graphicalProperties.line.solidFill = PAL[j]
-    if j >= len(COLS):                      # AP aptamers: single points, no line
-        s.graphicalProperties.line.noFill = True
-    s.smooth = False
-    ch.series.append(s)
+    sd = Series(yref, xref, title_from_data=True)
+    sd.marker = Marker(symbol="triangle" if j in (2, 4) else "circle", size=7)
+    sd.marker.graphicalProperties.solidFill = PAL[j]
+    sd.marker.graphicalProperties.line.solidFill = PAL[j]
+    sd.graphicalProperties.line.noFill = True        # measured points only
+    sd.smooth = False
+    ch.series.append(sd)
+hide = []
+for j, nm in enumerate(FITTED):
+    fx = Reference(al, min_col=27, min_row=fg + 2, max_row=fg_last)
+    fy = Reference(al, min_col=28 + j, min_row=fg + 2, max_row=fg_last)
+    fs = Series(fy, fx, title=f"{nm} fit")
+    fs.marker = Marker(symbol="none")
+    fs.graphicalProperties.line.solidFill = PAL[DATA_NAMES.index(nm)]
+    fs.graphicalProperties.line.width = 20000
+    if FIT[nm]["style"] == "dashed":
+        fs.graphicalProperties.line.dashStyle = "dash"
+    fs.smooth = True
+    ch.series.append(fs)
+    hide.append(len(ch.series) - 1)
 for t in (ch.title, ch.x_axis.title, ch.y_axis.title):
     if t is not None: t.overlay = False
 ch.legend.position = "r"
 ch.legend.overlay = False
+ch.legend.legendEntry = [LegendEntry(idx=i, delete=True) for i in hide]   # fits share their aptamer's colour
 al.add_chart(ch, f"A{last_row+3}")
 
-# footnotes, below the chart
 fn = last_row + 34
-put(al, f"A{fn}",   "Blank cells mean that VLP amount was not measured for that aptamer, not that the shift was zero.", NOTE)
-put(al, f"A{fn+1}", "Beier was run at 10 nM aptamer and only up to 28 µg/mL; AP4-11 and AP17-4 were measured at 70 µg/mL only, "
-                    "so they appear as single markers with no line.", NOTE)
-put(al, f"A{fn+2}", "No Kd is given: only Buf-2 approaches a plateau, so for every other aptamer the full window is unknown "
-                    "and a fitted Kd would rest on Buf-2's window rather than on its own data.", NOTE)
+put(al, f"A{fn}",   "Markers are measured means; lines are the one-site fits in the table above. A dashed line means the fitted "
+                    "Kd lies beyond the highest VLP measured, so that part of the curve is extrapolation.", NOTE)
+put(al, f"A{fn+1}", "M6-2 variable, AP4-11 and AP17-4 are drawn as points with no curve: see the Curve column above for why.", NOTE)
+put(al, f"A{fn+2}", "Blank cells in the table mean that VLP amount was not measured for that aptamer, not that the shift was zero. "
+                    "Beier was run at 10 nM aptamer; every other aptamer at 20 nM.", NOTE)
 al.freeze_panes = "A6"
 
 wb.save(OUT)
