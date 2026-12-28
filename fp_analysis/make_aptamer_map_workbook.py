@@ -245,7 +245,7 @@ for lab, val, name, why in consts:
 r += 1
 put(rm, f"A{r}", "How every number on an aptamer sheet is built", H2); r += 1
 steps = [("1. Blank", "Median of all VLP-only wells, per channel, on raw counts. Blanks are subtracted from counts, never from mP."),
-         ("2. Net counts", "Net = raw count − blank, separately for the parallel and perpendicular channel."),
+         ("2. Net counts", "Net = raw count − blank, separately for the parallel and perpendicular channel. The blank is the VLP-only wells at that same VLP amount; the free-aptamer wells use the aptamer-buffer wells, which hold no VLP."),
          ("3. Polarization", "mP = 1000 × (G×Net∥ − Net⊥) / (G×Net∥ + Net⊥)"),
          ("4. Group mean", "Mean and SD of the three replicate wells at each VLP concentration."),
          ("5. Shift", "Mean mP at that VLP − mean mP of the free-aptamer wells on the SAME plate. This is the quantity to compare between aptamers; it barely depends on G."),
@@ -320,17 +320,28 @@ def series_sheet(name, grids, hdr, apt_nM, fname, note=None, extra=None):
 
     # ---- blank
     br = pp_top + 13
-    put(ws, f"A{br}", "Blank — median of all 24 VLP-only wells (rows D and E)", H2)
-    rng_par  = f"{cell('par','D1')}:{cell('par','E12')}"
-    rng_perp = f"{cell('perp','D1')}:{cell('perp','E12')}"
-    put(ws, f"A{br+1}", "parallel", F(bold=True, size=9))
-    put(ws, f"B{br+1}", f"=MEDIAN({rng_par})", BODY, fmt="0", border=BOX)
-    put(ws, f"A{br+2}", "perpendicular", F(bold=True, size=9))
-    put(ws, f"B{br+2}", f"=MEDIAN({rng_perp})", BODY, fmt="0", border=BOX)
-    BP, BQ = f"$B${br+1}", f"$B${br+2}"
+    put(ws, f"A{br}", "Blank — matched to each VLP amount. The free-aptamer wells take the aptamer-buffer "
+                      "wells F7-F9 instead, because they hold no VLP.", H2)
+    for j, h in enumerate(["VLP (µg/mL)", "blank wells", "blank ∥", "blank ⊥"]):
+        put(ws, f"{CL(1+j)}{br+1}", h, HEAD, fill=HFILL, align="center", border=BOX)
+    blank_row, levels = {}, sorted(set(SERIES), reverse=True)
+    for n, v in enumerate(levels):
+        rw = br + 2 + n
+        bw = [f"D{j+1}" for j, x in enumerate(BLANK_D) if x == v] + \
+             [f"E{j+1}" for j, x in enumerate(BLANK_E) if x == v]
+        put(ws, f"A{rw}", v, F(size=9), fmt="0.0", align="center", border=BOX)
+        put(ws, f"B{rw}", ", ".join(bw), F(size=9), align="center", border=BOX)
+        put(ws, f"C{rw}", "=AVERAGE(" + ",".join(cell("par", w) for w in bw) + ")", F(size=9), fmt="0", border=BOX)
+        put(ws, f"D{rw}", "=AVERAGE(" + ",".join(cell("perp", w) for w in bw) + ")", F(size=9), fmt="0", border=BOX)
+        blank_row[v] = rw
+    abr = br + 2 + len(levels)
+    put(ws, f"A{abr}", "no VLP", F(size=9, bold=True), align="center", border=BOX)
+    put(ws, f"B{abr}", "F7, F8, F9", F(size=9), align="center", border=BOX)
+    put(ws, f"C{abr}", "=AVERAGE(" + ",".join(cell("par", f"F{j}") for j in (7, 8, 9)) + ")", F(size=9), fmt="0", border=BOX)
+    put(ws, f"D{abr}", "=AVERAGE(" + ",".join(cell("perp", f"F{j}") for j in (7, 8, 9)) + ")", F(size=9), fmt="0", border=BOX)
 
     # ---- well-by-well
-    wr = br + 4
+    wr = abr + 2
     put(ws, f"A{wr}", "Well-by-well calculation", H2)
     cols = ["Well", "Role", "VLP (µg/mL)", "Raw ∥", "Raw ⊥", "Net ∥", "Net ⊥", "mP"]
     for j, h in enumerate(cols):
@@ -346,8 +357,9 @@ def series_sheet(name, grids, hdr, apt_nM, fname, note=None, extra=None):
         put(ws, f"C{rw}", conc if conc is not None else "—", F(size=9), fmt="0.0" if conc else "General", align="center", border=BOX)
         put(ws, f"D{rw}", f"={cell('par', w)}",  F(size=9), fmt="0", border=BOX)
         put(ws, f"E{rw}", f"={cell('perp', w)}", F(size=9), fmt="0", border=BOX)
-        put(ws, f"F{rw}", f"=D{rw}-{BP}", F(size=9), fmt="0", border=BOX)
-        put(ws, f"G{rw}", f"=E{rw}-{BQ}", F(size=9), fmt="0", border=BOX)
+        brw = blank_row[conc] if conc is not None else abr
+        put(ws, f"F{rw}", f"=D{rw}-$C${brw}", F(size=9), fmt="0", border=BOX)
+        put(ws, f"G{rw}", f"=E{rw}-$D${brw}", F(size=9), fmt="0", border=BOX)
         put(ws, f"H{rw}", f"=1000*(Gfac*F{rw}-G{rw})/(Gfac*F{rw}+G{rw})", F(size=9), fmt="0.0", border=BOX)
     r_end = r0 + len(wells) - 1
     free_rng = f"$H${r_end-2}:$H${r_end}"
