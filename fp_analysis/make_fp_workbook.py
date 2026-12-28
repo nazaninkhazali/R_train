@@ -34,7 +34,8 @@ R_CHART = 256
 C_SCAN = 30                    # K scan tables, 10 columns apart
 R_SCAN_H, R_SCAN = 3, 4
 C_CURVE = 74
-C_SAFE = C_CURVE + 3 * NLAB + 1      # chart-safe numeric copy of dots and fit: 5 columns per dataset
+NSAFE = 7                      # chart-data columns per dataset: dots x,y,sd | fit x,y | free-aptamer line x,y
+C_SAFE = C_CURVE + 3 * NLAB + 1      # chart-safe numeric copy of dots, fit and free line
 NCURVE = 61
 PARK = 1E-9                    # unused chart points are parked here, off the log axis (min 0.1)
 
@@ -116,7 +117,7 @@ def build(out, nplates, nscan, fills=None):
         ws.set_column("P:P", 21)
         ws.set_column("E:E", 11)
         ws.set_column(C_SCAN - 1, C_SCAN + 10 * NLAB, 11)
-        ws.set_column(C_CURVE, C_SAFE + 5 * NLAB, 11)
+        ws.set_column(C_CURVE, C_SAFE + NSAFE * NLAB, 11)
         ws.write(0, 0, f"{plates[idx]} — one experiment, calculated step by step", f_title)
         ws.write(1, 0, "Yellow cells are the only ones you type in. Work down the sheet: settings, paste, map, then everything else, including the dataset and VLP lists in the settings, fills itself in.", f_note1)
 
@@ -133,9 +134,10 @@ def build(out, nplates, nscan, fills=None):
                 ("Baseline: 1 = fitted, 2 = free aptamer", 1, f_inctr, "1 = let the curve find its own starting level (the model the report uses). 2 = force it to start at the measured free aptamer."),
                 ("Free-aptamer blank: 1 = VLP wells, 2 = aptamer buffer", 2, f_inctr,
                  "Which background comes off the aptamer-alone wells. 2 (the default) = the aptamer-buffer wells (role AB), which hold the same buffer and no VLP, so it matches those wells the way the VLP blank matches the titration wells. 1 = the same pooled VLP blank as the titration wells, which is what the earlier R analysis used; it leaves a false shift of about 12 mP at the lowest VLP. If the plate has no AB wells the file falls back to 1 on its own."),
-                ("Outlier tolerance", 0.25, f_in2, "A well is dropped when its total intensity is this far from its replicates' median.")]
-        names = ["EXPNAME", "EXPDATE", "GF", "GAIN", "APTNM", "NMPERUG", "WINFIX", "BASEMODE", "ABMODE", "TOL"]
-        keys = ["name", "date", "g", "gain", "apt_nM", "nm_per_ug", "window", "basemode", "abmode", "tol"]
+                ("Outlier tolerance", 0.25, f_in2, "A well is dropped when its total intensity is this far from its replicates' median."),
+                ("Chart: 1 = actual mP, 2 = shift", 1, f_inctr, "What the Step 9 dots show. 1 = the measured mP at each VLP amount, with the free aptamer as a dashed line (works even without free-aptamer wells). 2 = the shift above the free aptamer, which needs those wells.")]
+        names = ["EXPNAME", "EXPDATE", "GF", "GAIN", "APTNM", "NMPERUG", "WINFIX", "BASEMODE", "ABMODE", "TOL", "CHARTMODE"]
+        keys = ["name", "date", "g", "gain", "apt_nM", "nm_per_ug", "window", "basemode", "abmode", "tol", "chartmode"]
         for i, ((lab, val, fmt, note), nm, ky) in enumerate(zip(sets, names, keys)):
             r = R_SET + i
             ws.write(r, 0, lab, f_txt)
@@ -154,7 +156,7 @@ def build(out, nplates, nscan, fills=None):
                 ws.write(R_SET + 1 + k, 6, dsets[k], f_in)
             else:
                 ws.write_formula(R_SET + 1 + k, 6,
-                                 f'=IFERROR(INDEX($F${R_W + 1}:$F${R_W + NW},'
+                                 f'=IFERROR(INDEX($Z${R_W + 1}:$Z${R_W + NW},'
                                  f'MATCH({k + 1},$Y${R_W + 1}:$Y${R_W + NW},0)),"")', F(border=1))
         ws.write(R_SET - 1, 8, "VLP levels on this plate (ug/mL)", f_sub)
         ws.write(R_SET, 8, "read from the map", f_note1)
@@ -221,12 +223,13 @@ def build(out, nplates, nscan, fills=None):
                  "Blank parallel", "Blank perp.", "Blank tier", "Net parallel", "Net perp.", "mP",
                  "Total intensity", "Gross total", "Median of its replicates", "Off by",
                  "Exclude by hand (x)", "Use? 1 = yes", "VLP nM VP1", "mP if used", "par of blanks", "perp of blanks",
-                 "Dataset number (helper)"]
+                 "Dataset number (helper)", "Dataset as typed (helper)"]
         for c, h in enumerate(heads):
             ws.write(R_W_H, c, h, f_h)
         ws.set_row(R_W_H, 46)
         W0, W1 = R_W + 1, R_W + NW
         RR = lambda c: f"${c}${W0}:${c}${W1}"
+        RRY = f"$Y${W0}:$Y${W1}"
         ws.write(R_W_H - 1, 25, "pooled blank par / perp", f_note1)
         ws.write_formula(R_W_H - 1, 27, f'=IFERROR(MEDIAN({RR("W")}),"")', n0p)
         ws.write_formula(R_W_H - 1, 28, f'=IFERROR(MEDIAN({RR("X")}),"")', n0p)
@@ -243,11 +246,16 @@ def build(out, nplates, nscan, fills=None):
             ws.write_number(i0, 2, c + 1, n0)
             ws.write_formula(i0, 3, f'=IF({mc}${R_ROLE + 1 + r}="","-",{mc}${R_ROLE + 1 + r})', f_ctr)
             ws.write_formula(i0, 4, f'=IF({mc}${R_VLP + 1 + r}="","",{mc}${R_VLP + 1 + r})', n2)
-            ws.write_formula(i0, 5, f'=IF({mc}${R_LAB + 1 + r}="","",TRIM({mc}${R_LAB + 1 + r}))', F(border=1))
+            # raw label as typed; the label used everywhere else (col F) adds one rule: an aptamer-alone or
+            # aptamer-buffer well with no name joins the dataset when the plate holds exactly one
+            ws.write_formula(i0, 25, f'=IF({mc}${R_LAB + 1 + r}="","",TRIM({mc}${R_LAB + 1 + r}))', F(border=1))
+            ws.write_formula(i0, 5,
+                             f'=IF($Z{e}<>"",$Z{e},IF(AND(OR($D{e}="A",$D{e}="AB"),MAX({RRY})=1),$G${R_SET + 2},""))',
+                             F(border=1))
             ws.write_formula(i0, 24,
-                             f'=IF(OR($F{e}="",AND($D{e}<>"S",$D{e}<>"A")),"",'
-                             f'IF(COUNTIFS($F${W0}:$F{e},$F{e},$D${W0}:$D{e},"S")'
-                             f'+COUNTIFS($F${W0}:$F{e},$F{e},$D${W0}:$D{e},"A")>1,"",'
+                             f'=IF(OR($Z{e}="",AND($D{e}<>"S",$D{e}<>"A")),"",'
+                             f'IF(COUNTIFS($Z${W0}:$Z{e},$Z{e},$D${W0}:$D{e},"S")'
+                             f'+COUNTIFS($Z${W0}:$Z{e},$Z{e},$D${W0}:$D{e},"A")>1,"",'
                              f'MAX($Y${R_W_H + 1}:$Y{e - 1})+1))', n0)
             ws.write_formula(i0, 6, f'=IF({mc}${R_PAR + 1 + r}="","",{mc}${R_PAR + 1 + r})', n0)
             ws.write_formula(i0, 7, f'=IF({mc}${R_PERP + 1 + r}="","",{mc}${R_PERP + 1 + r})', n0)
@@ -460,33 +468,52 @@ def build(out, nplates, nscan, fills=None):
         # ---------------- step 9: chart
         ws.merge_range(R_CHART - 2, 0, R_CHART - 2, 7, "STEP 9 — THE BINDING CURVE", f_band)
         ws.set_row(R_CHART - 2, 20)
-        ws.write(R_CHART - 1, 0, "Dots = mean of the wells at each VLP amount, bars = SD of those wells, line = best fit. A dataset with no titration shows dots only; unused datasets are not drawn.", f_note1)
         # Every chart series reads PLAIN NUMBERS. Excel treats a cell that returns "" as text: a text
         # X range turns into 1, 2, 3 ... and text Y values plot as 0. So a row with nothing to show is
         # parked at x = 1E-9, which is off the log axis (min 0.1) and is clipped, never drawn.
         ws.write(R_SCAN_H - 1, C_SAFE, "Chart data — plain numbers behind the Step 9 chart. Nothing to type. Unused rows are parked off the chart at x = 0.000000001.", f_sub)
+        CM = f"CHARTMODE_{idx}"
         for li in range(NLAB):
             g_lo = G0 + li * (NLEV + 1)
+            free_e = g_lo + NLEV
             cv = C_CURVE + 3 * li
-            sc = C_SAFE + 5 * li
-            for c, h in enumerate([f"dataset {li + 1}: VLP", "shift", "SD", "fit: VLP", "fit: shift"]):
+            sc = C_SAFE + NSAFE * li
+            k_e = R_K + 1 + li
+            for c, h in enumerate([f"dataset {li + 1}: VLP", "y (mP or shift)", "SD", "fit: VLP", "fit: y", "free line: VLP", "free line: mP"]):
                 ws.write(R_SCAN_H, sc + c, h, f_h)
             for k in range(NLEV):
                 e = g_lo + k
-                ok = f"AND(ISNUMBER($S{e}),ISNUMBER($J{e}))"
+                ok = f"AND(ISNUMBER($S{e}),IF({CM}=1,ISNUMBER($D{e}),ISNUMBER($J{e})))"
                 ws.write_formula(R_SCAN + k, sc, f"=IF({ok},$S{e},{PARK})", n3)
-                ws.write_formula(R_SCAN + k, sc + 1, f"=IF({ok},$J{e},0)", n2)
+                ws.write_formula(R_SCAN + k, sc + 1, f"=IF({ok},IF({CM}=1,$D{e},$J{e}),0)", n2)
                 ws.write_formula(R_SCAN + k, sc + 2, f"=IF({ok},IF(ISNUMBER($E{e}),$E{e},0),0)", n2)
             for k in range(NCURVE):
                 cx, cy = f"${col(cv)}{R_SCAN + 1 + k}", f"${col(cv + 1)}{R_SCAN + 1 + k}"
                 ws.write_formula(R_SCAN + k, sc + 3, f"=IF(ISNUMBER({cy}),{cx},{PARK})", n3)
-                ws.write_formula(R_SCAN + k, sc + 4, f"=IF(ISNUMBER({cy}),{cy},0)", n2)
+                ws.write_formula(R_SCAN + k, sc + 4,
+                                 f"=IF(ISNUMBER({cy}),{cy}+IF(AND({CM}=1,ISNUMBER($H${k_e})),$H${k_e},0),0)", n2)
+            fv = f"AND({CM}=1,ISNUMBER($D${free_e}))"
+            for k, xv in enumerate((0.1, 100)):
+                ws.write_formula(R_SCAN + k, sc + 5, f"=IF({fv},{xv},{PARK})", n3)
+                ws.write_formula(R_SCAN + k, sc + 6, f"=IF({fv},$D${free_e},0)", n2)
+        # caption: says what the dots are, and shouts when none can be drawn
+        none_ok = "+".join(f'COUNTIF(${col(C_SAFE + NSAFE * li)}${R_SCAN + 1}:${col(C_SAFE + NSAFE * li)}${R_SCAN + NLEV},">0.01")'
+                           for li in range(NLAB))
+        ws.write_formula(R_CHART - 1, 0,
+                         f'="Dots = mean of the wells at each VLP amount ("&IF({CM}=1,"actual mP","shift above the free aptamer")&"), bars = SD, line = best fit'
+                         f'"&IF({CM}=1,", dashed line = free aptamer","")&". Unused datasets are not drawn."'
+                         f'&IF(({none_ok})=0,"   NO DOTS CAN BE DRAWN: "&IF({CM}=1,"the VLP amounts or the wells are missing from the map","the free-aptamer wells have no dataset name in the map")&" - see STEP 10.","")',
+                         f_note1)
+        ws.write_formula(0, 8,
+                         f'=IF(N($C${R_CHK + 2})>0,"WARNING: "&$C${R_CHK + 2}&" problem(s) in the map - see STEP 10 at the bottom of this sheet","")',
+                         F(bold=True, font_color="#C00000", font_size=11))
         ch = wb.add_chart({"type": "scatter"})
         for li in range(NLAB):            # legend names: blank, not "Column I", when a slot is unused
             ws.write_formula(R_CHART - 1, 25 + li,
                              f'=IF($G${R_SET + 2 + li}="",REPT(" ",{li + 1}),$G${R_SET + 2 + li})', f_note1)
+        ws.write_formula(R_CHART - 1, 25 + NLAB, f'=IF({CM}=1,"mP (blank-subtracted)","Shift above free aptamer (mP)")', f_note1)
         for li in range(NLAB):
-            sc = C_SAFE + 5 * li
+            sc = C_SAFE + NSAFE * li
             sd = f"={P}!${col(sc + 2)}${R_SCAN + 1}:${col(sc + 2)}${R_SCAN + NLEV}"
             ch.add_series({"name": [plates[idx], R_CHART - 1, 25 + li],
                            "categories": [plates[idx], R_SCAN, sc, R_SCAN + NLEV - 1, sc],
@@ -501,12 +528,17 @@ def build(out, nplates, nscan, fills=None):
                            "values": [plates[idx], R_SCAN, sc + 4, R_SCAN + NCURVE - 1, sc + 4],
                            "marker": {"type": "none"}, "smooth": True,
                            "line": {"color": PALETTE[li], "width": 2.0}})
+            ch.add_series({"name": f"free aptamer {li + 1}",
+                           "categories": [plates[idx], R_SCAN, sc + 5, R_SCAN + 1, sc + 5],
+                           "values": [plates[idx], R_SCAN, sc + 6, R_SCAN + 1, sc + 6],
+                           "marker": {"type": "none"},
+                           "line": {"color": PALETTE[li], "width": 1.25, "dash_type": "dash"}})
         ch.set_x_axis({"name": "VLP (ug/mL, log scale)", "log_base": 10, "min": 0.1, "max": 100,
                        "major_gridlines": {"visible": False}})
-        ch.set_y_axis({"name": "Shift above free aptamer (mP)", "major_gridlines": {"visible": True}})
+        ch.set_y_axis({"name": [plates[idx], R_CHART - 1, 25 + NLAB], "major_gridlines": {"visible": True}})
         ch.set_title({"name": "Binding on this plate"})
         ch.set_size({"width": 780, "height": 450})
-        ch.set_legend({"position": "bottom", "delete_series": [2 * i + 1 for i in range(NLAB)]})
+        ch.set_legend({"position": "bottom", "delete_series": [3 * i + o for i in range(NLAB) for o in (1, 2)]})
         ws.insert_chart(R_CHART, 0, ch)
 
         # ---------------- step 10: checks
