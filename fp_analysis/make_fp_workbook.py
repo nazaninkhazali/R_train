@@ -1,0 +1,727 @@
+#!/usr/bin/env python3
+"""Reusable FP analysis workbook: any plate, any map, several experiments in one file.
+
+  python3 -I make_fp_workbook.py OUT.xlsx [--plates 6] [--scan 121]
+
+One sheet per experiment. On each sheet you paste the two raw 8x12 tables, type the
+settings, and mark the map (role / VLP / dataset). Everything else is a live formula:
+background, mP, means, SEM, a verdict for every dataset, and K_d where there is a
+titration. The Compare sheet puts up to 8 datasets on one chart.
+
+Written for 96-well (8x12) plates with a single FP label.
+"""
+import argparse
+
+import xlsxwriter
+
+LET = "ABCDEFGH"
+NLAB = 4                       # dataset slots per plate sheet
+NLEV = 12                      # VLP levels per plate sheet
+PALETTE = ["#257DE0", "#F47230", "#00B894", "#F2A600", "#EE7FAC", "#008A17", "#7A5AF8", "#B5540E"]
+
+# ---------------------------------------------------------------- sheet geometry (0-indexed rows)
+R_SET = 3
+R_PAR_H, R_PAR = 18, 19
+R_PERP_H, R_PERP = 29, 30
+R_ROLE_H, R_ROLE = 41, 42
+R_VLP_H, R_VLP = 52, 53
+R_LAB_H, R_LAB = 63, 64
+R_W_H, R_W = 75, 76            # 96-well table
+R_G_H, R_G = 174, 175          # group table
+R_K_H, R_K = 230, 231          # per-dataset fit summary
+R_CHK = 240
+R_CHART = 256
+C_SCAN = 30                    # K scan tables, 10 columns apart
+R_SCAN_H, R_SCAN = 3, 4
+C_CURVE = 74
+NCURVE = 61
+
+NW = 96
+NGRP = NLAB * (NLEV + 1)       # every dataset x (12 levels + its free aptamer)
+
+
+def col(i):
+    """0-indexed column number -> Excel letters."""
+    s, i = "", i + 1
+    while i:
+        i, r = divmod(i - 1, 26)
+        s = chr(65 + r) + s
+    return s
+
+
+def build(out, nplates, nscan, fills=None):
+    """fills[i], when given, pre-fills plate sheet i. Keys: name, date, g, gain, apt_nM,
+    window, basemode, tol, datasets (4 names), levels (12 or fewer), par, perp (8x12 grids
+    of numbers or None), role, vlp, label (8x12 grids of strings/numbers or None)."""
+    fills = list(fills or [])
+    fills += [None] * (nplates - len(fills))
+    wb = xlsxwriter.Workbook(out, {"default_format_properties": {"font_name": "Arial", "font_size": 10}})
+    F = lambda **k: wb.add_format({"font_name": "Arial", "font_size": 10, **k})
+    DARK, MUTE = "#1F4E79", "#555555"
+
+    f_title = F(bold=True, font_size=15, font_color=DARK)
+    f_band = F(bold=True, font_size=12, font_color="white", bg_color=DARK, align="left", indent=1)
+    f_sub = F(bold=True, font_color=DARK, font_size=11)
+    f_h = F(bold=True, font_color="white", bg_color="#2E75B6", text_wrap=True, valign="vcenter", align="center", border=1)
+    f_txt = F(text_wrap=True, valign="top")
+    f_note = F(italic=True, font_color=MUTE, text_wrap=True, valign="top")
+    f_note1 = F(italic=True, font_color=MUTE)
+    f_bold = F(bold=True)
+    f_in = F(font_color="#0000FF", bg_color="#FFF2CC", border=1)
+    f_in2 = F(font_color="#0000FF", bg_color="#FFF2CC", border=1, num_format="0.00")
+    f_in3 = F(font_color="#0000FF", bg_color="#FFF2CC", border=1, num_format="0.000")
+    f_innum = F(font_color="#0000FF", bg_color="#FFF2CC", border=1, num_format="0.0##")
+    f_inctr = F(font_color="#0000FF", bg_color="#FFF2CC", border=1, align="center", bold=True)
+    f_data = F(font_color="#0000FF", num_format="#,##0", border=1)
+    n0, n1, n2, n3 = (F(num_format=x, border=1) for x in ("#,##0", "0.0", "0.00", "0.000"))
+    n0p, n1p, n2p = (F(num_format=x) for x in ("#,##0", "0.0", "0.00"))
+    pct0 = F(num_format="0%", border=1)
+    key2 = F(bold=True, font_color=DARK, num_format="0.00", bg_color="#DDEBF7", border=1)
+    keyt = F(bold=True, font_color=DARK, bg_color="#DDEBF7", border=1)
+    f_ctr = F(align="center", border=1, bg_color="#F2F2F2")
+    f_wrapb = F(border=1, text_wrap=True, valign="top")
+    f_pass = F(bold=True, font_color="#006100", bg_color="#C6EFCE", border=1)
+    f_warn = F(bold=True, font_color="#9C5700", bg_color="#FFEB9C", border=1)
+    f_fail = F(bold=True, font_color="#9C0006", bg_color="#FFC7CE", border=1)
+    ROLE_FILL = {"S": "#DDEBF7", "B": "#FCE4D6", "A": "#E2EFDA", "F": "#FFF2CC",
+                 "FB": "#FFF9E5", "AB": "#EDEDED", "VB": "#EDEDED"}
+
+    plates = [f"Plate {i + 1}" for i in range(nplates)]
+    S = {"Start here": wb.add_worksheet("Start here")}
+    for p in plates:
+        S[p] = wb.add_worksheet(p)
+    S["Compare"] = wb.add_worksheet("Compare")
+    S["Glossary"] = wb.add_worksheet("Glossary")
+    for w in S.values():
+        w.hide_gridlines(2)
+    S["Start here"].set_tab_color(DARK)
+    S["Compare"].set_tab_color("#00B050")
+
+    # ============================================================ one plate sheet
+    def plate_sheet(ws, idx):
+        P = f"'{plates[idx]}'"
+        D = fills[idx] or {}
+
+        def inp(r, c, fmt, val):
+            """Write a pre-filled input value, or leave the cell empty."""
+            if val is None or val == "":
+                ws.write_blank(r, c, None, fmt)
+            else:
+                ws.write(r, c, val, fmt)
+        ws.set_column("A:A", 24)
+        ws.set_column("B:N", 10)
+        ws.set_column("O:X", 11)
+        ws.set_column("P:P", 21)
+        ws.set_column("E:E", 11)
+        ws.set_column(C_SCAN - 1, C_SCAN + 10 * NLAB, 11)
+        ws.set_column(C_CURVE, C_CURVE + 3 * NLAB, 11)
+        ws.write(0, 0, f"{plates[idx]} — one experiment, calculated step by step", f_title)
+        ws.write(1, 0, "Yellow cells are the only ones you type in. Work down the sheet: settings, paste, map, then steps 3 to 10 happen on their own.", f_note1)
+
+        # ---------------- settings
+        ws.merge_range(R_SET - 1, 0, R_SET - 1, 7, "SETTINGS", f_band)
+        ws.set_row(R_SET - 1, 20)
+        sets = [("Experiment name", "", f_in, "Whatever you call this plate. Shown on the Compare sheet."),
+                ("Date", "", f_in, "For your record only."),
+                ("G factor", 1.052, f_in3, "The calibrated G. Applied to the RAW parallel counts. Moves absolute mP, barely moves a shift or K_d."),
+                ("Gain", "", f_in, "For your record. Plates read at different gains still compare as shifts."),
+                ("Aptamer in the well (nM)", 20.0, f_innum, "FAM concentration, not DNA. Used by the depletion-aware fit."),
+                ("nM VP1 per ug/mL VLP", 17.14, f_innum, "1 ug/mL = 17.14 nM VP1 (VP1 about 58.3 kDa)."),
+                ("Window if it cannot be fitted (mP)", 223.0, f_innum, "Used for % bound when the curve has no plateau. 223 mP is Buf-2's measured window."),
+                ("Baseline: 1 = fitted, 2 = free aptamer", 1, f_inctr, "1 = let the curve find its own starting level (the model the report uses). 2 = force it to start at the measured free aptamer."),
+                ("Free-aptamer blank: 1 = VLP wells, 2 = aptamer buffer", 2, f_inctr,
+                 "Which background comes off the aptamer-alone wells. 2 (the default) = the aptamer-buffer wells (role AB), which hold the same buffer and no VLP, so it matches those wells the way the VLP blank matches the titration wells. 1 = the same pooled VLP blank as the titration wells, which is what the earlier R analysis used; it leaves a false shift of about 12 mP at the lowest VLP. If the plate has no AB wells the file falls back to 1 on its own."),
+                ("Outlier tolerance", 0.25, f_in2, "A well is dropped when its total intensity is this far from its replicates' median.")]
+        names = ["EXPNAME", "EXPDATE", "GF", "GAIN", "APTNM", "NMPERUG", "WINFIX", "BASEMODE", "ABMODE", "TOL"]
+        keys = ["name", "date", "g", "gain", "apt_nM", "nm_per_ug", "window", "basemode", "abmode", "tol"]
+        for i, ((lab, val, fmt, note), nm, ky) in enumerate(zip(sets, names, keys)):
+            r = R_SET + i
+            ws.write(r, 0, lab, f_txt)
+            inp(r, 2, fmt, D.get(ky, val))
+            ws.write(r, 11, note, f_note1)
+            wb.define_name(f"{nm}_{idx}", f"={P}!$C${r + 1}")
+
+        ws.write(R_SET - 1, 5, "Datasets on this plate", f_sub)
+        ws.write(R_SET, 5, "one per aptamer", f_note1)
+        dsets = list(D.get("datasets") or [])
+        for k in range(NLAB):
+            ws.write(R_SET + 1 + k, 5, f"Dataset {k + 1}", f_note1)
+            inp(R_SET + 1 + k, 6, f_in, dsets[k] if k < len(dsets) else None)
+        ws.write(R_SET - 1, 8, "VLP levels on this plate (ug/mL)", f_sub)
+        ws.write(R_SET, 8, "highest first", f_note1)
+        levs = list(D.get("levels") or [])
+        for k in range(NLEV):
+            ws.write(R_SET + 1 + k, 8, f"Level {k + 1}", f_note1)
+            inp(R_SET + 1 + k, 9, f_innum, levs[k] if k < len(levs) else None)
+        ws.set_column("L:L", 14)
+        ws.set_column("F:F", 13)
+        ws.set_column("G:G", 21)
+
+        # ---------------- step 1: paste
+        ws.merge_range(R_PAR_H - 2, 0, R_PAR_H - 2, 7, "STEP 1 — PASTE THE RAW DATA", f_band)
+        ws.set_row(R_PAR_H - 2, 20)
+        ws.write(R_PAR_H - 1, 0, "From the Tecan export take 'Rawdata (parallel)' and 'Rawdata (perpendicular)' only — not Intensity, Total Intensity, mP or Anisotropy, which already have G and the background inside them.", f_note1)
+        for rh, rd, title, ky in ((R_PAR_H, R_PAR, "Raw parallel (counts)", "par"),
+                                  (R_PERP_H, R_PERP, "Raw perpendicular (counts)", "perp")):
+            grid = D.get(ky)
+            ws.write(rh - 1, 0, title, f_sub)
+            ws.write_blank(rh, 0, None, f_h)
+            for j in range(12):
+                ws.write_number(rh, 1 + j, j + 1, f_h)
+            for i in range(8):
+                ws.write(rd + i, 0, LET[i], f_h)
+                for j in range(12):
+                    inp(rd + i, 1 + j, f_data, grid[i][j] if grid else None)
+
+        # ---------------- step 2: map
+        ws.merge_range(R_ROLE_H - 2, 0, R_ROLE_H - 2, 7, "STEP 2 — MARK THE MAP", f_band)
+        ws.set_row(R_ROLE_H - 2, 20)
+        ws.write(R_ROLE_H - 1, 0, "Role of every well.  S = aptamer + VLP   B = VLP only (the blank)   A = aptamer alone   AB = aptamer buffer   F = fluorescein   FB = NaOH   VB = VLP buffer.  Leave a well empty if it was not used.", f_note1)
+        for rh, rd, title, fmt, ky in ((R_ROLE_H, R_ROLE, None, f_inctr, "role"),
+                                       (R_VLP_H, R_VLP, "VLP in the well (ug/mL) — leave empty where there is no VLP", f_innum, "vlp"),
+                                       (R_LAB_H, R_LAB, "Dataset — which aptamer or condition the well belongs to", f_in, "label")):
+            grid = D.get(ky)
+            if title:
+                ws.write(rh - 1, 0, title, f_sub)
+            ws.write_blank(rh, 0, None, f_h)
+            for j in range(12):
+                ws.write_number(rh, 1 + j, j + 1, f_h)
+            for i in range(8):
+                ws.write(rd + i, 0, LET[i], f_h)
+                for j in range(12):
+                    inp(rd + i, 1 + j, fmt, grid[i][j] if grid else None)
+        for rcode, fill in ROLE_FILL.items():
+            ws.conditional_format(R_ROLE, 1, R_ROLE + 7, 12, {
+                "type": "cell", "criteria": "==", "value": f'"{rcode}"',
+                "format": wb.add_format({"bg_color": fill, "border": 1, "align": "center",
+                                         "bold": True, "font_color": "#0000FF"})})
+
+        # ---------------- steps 3-5: the 96-well table
+        ws.merge_range(R_W_H - 2, 0, R_W_H - 2, 7, "STEP 3, 4 and 5 — ARRANGE THE WELLS, SUBTRACT THE BACKGROUND, WORK OUT mP", f_band)
+        ws.set_row(R_W_H - 2, 20)
+        ws.write(R_W_H - 1, 0, "One row per well. The background is matched to each VLP amount: first the blank wells of the same dataset at that VLP (tier 1), then any blank well at that VLP (tier 2), and only if neither exists the median of every blank well (tier 3). Fluorescein wells use the NaOH wells instead. Aptamer-alone wells have no VLP, so they take the tier-3 blank — the same rule the report used.", f_note1)
+        heads = ["Well", "Row", "Col", "Role", "VLP ug/mL", "Dataset", "Raw parallel", "Raw perp.",
+                 "Blank parallel", "Blank perp.", "Blank tier", "Net parallel", "Net perp.", "mP",
+                 "Total intensity", "Gross total", "Median of its replicates", "Off by",
+                 "Exclude by hand (x)", "Use? 1 = yes", "VLP nM VP1", "mP if used", "par of blanks", "perp of blanks"]
+        for c, h in enumerate(heads):
+            ws.write(R_W_H, c, h, f_h)
+        ws.set_row(R_W_H, 46)
+        W0, W1 = R_W + 1, R_W + NW
+        RR = lambda c: f"${c}${W0}:${c}${W1}"
+        ws.write(R_W_H - 1, 25, "pooled blank par / perp", f_note1)
+        ws.write_formula(R_W_H - 1, 27, f'=IFERROR(MEDIAN({RR("W")}),"")', n0p)
+        ws.write_formula(R_W_H - 1, 28, f'=IFERROR(MEDIAN({RR("X")}),"")', n0p)
+        wb.define_name(f"POOLPAR_{idx}", f"={P}!$AB${R_W_H}")
+        wb.define_name(f"POOLPERP_{idx}", f"={P}!$AC${R_W_H}")
+
+        for k in range(NW):
+            r, c = divmod(k, 12)
+            e = W0 + k
+            i0 = R_W + k
+            mc = col(1 + c)
+            ws.write(i0, 0, f"{LET[r]}{c + 1}", f_bold)
+            ws.write_number(i0, 1, r + 1, n0)
+            ws.write_number(i0, 2, c + 1, n0)
+            ws.write_formula(i0, 3, f'=IF({mc}${R_ROLE + 1 + r}="","-",{mc}${R_ROLE + 1 + r})', f_ctr)
+            ws.write_formula(i0, 4, f'=IF({mc}${R_VLP + 1 + r}="","",{mc}${R_VLP + 1 + r})', n2)
+            ws.write_formula(i0, 5, f"={mc}${R_LAB + 1 + r}", F(border=1))
+            ws.write_formula(i0, 6, f'=IF({mc}${R_PAR + 1 + r}="","",{mc}${R_PAR + 1 + r})', n0)
+            ws.write_formula(i0, 7, f'=IF({mc}${R_PERP + 1 + r}="","",{mc}${R_PERP + 1 + r})', n0)
+            t1 = f'COUNTIFS({RR("D")},"B",{RR("E")},$E{e},{RR("F")},$F{e})'
+            t2 = f'COUNTIFS({RR("D")},"B",{RR("E")},$E{e})'
+            ab_n = f'COUNTIFS({RR("D")},"AB",{RR("F")},$F{e})'
+            is_ab = f'AND($D{e}="A",ABMODE_{idx}=2,COUNTIF({RR("D")},"AB")>0)'
+            for cc, ch, pool in ((8, "G", f"POOLPAR_{idx}"), (9, "H", f"POOLPERP_{idx}")):
+                fb = f'AVERAGEIF({RR("D")},"FB",{RR(ch)})'
+                ab = (f'IF({ab_n}>0,AVERAGEIFS({RR(ch)},{RR("D")},"AB",{RR("F")},$F{e}),'
+                      f'AVERAGEIF({RR("D")},"AB",{RR(ch)}))')
+                m1 = f'AVERAGEIFS({RR(ch)},{RR("D")},"B",{RR("E")},$E{e},{RR("F")},$F{e})'
+                m2 = f'AVERAGEIFS({RR(ch)},{RR("D")},"B",{RR("E")},$E{e})'
+                ws.write_formula(i0, cc, f'=IFERROR(IF($D{e}="F",{fb},IF({is_ab},{ab},'
+                                         f'IF({t1}>0,{m1},IF({t2}>0,{m2},{pool})))),"")', n0)
+            ws.write_formula(i0, 10, f'=IF($D{e}="-","",IF($D{e}="F","NaOH",IF({is_ab},"AB",'
+                                     f'IF({t1}>0,1,IF({t2}>0,2,3)))))', f_ctr)
+            ws.write_formula(i0, 11, f'=IFERROR($G{e}-$I{e},"")', n0)
+            ws.write_formula(i0, 12, f'=IFERROR($H{e}-$J{e},"")', n0)
+            ws.write_formula(i0, 13, f'=IFERROR(IF(OR($D{e}="S",$D{e}="A",$D{e}="F"),1000*(GF_{idx}*$L{e}-$M{e})/(GF_{idx}*$L{e}+$M{e}),""),"")', n1)
+            ws.write_formula(i0, 14, f'=IFERROR(GF_{idx}*$L{e}+2*$M{e},"")', n0)
+            ws.write_formula(i0, 15, f'=IFERROR(GF_{idx}*$G{e}+2*$H{e},"")', n0)
+            # median of the replicate group (same role, VLP and dataset) - an array formula
+            sel_med = f'({RR("D")}=$D{e})*({RR("E")}=$E{e})*({RR("F")}=$F{e})'
+            ws.write_array_formula(i0, 16, i0, 16,
+                                   f'{{=IFERROR(IF($P{e}="","",MEDIAN(IF({sel_med},{RR("P")}))),"")}}', n0)
+            ws.write_formula(i0, 17, f'=IFERROR(ABS($P{e}-$Q{e})/$Q{e},"")', pct0)
+            ws.write_blank(i0, 18, None, f_in)
+            ws.write_formula(i0, 19, f'=IF(AND(OR($D{e}="S",$D{e}="A"),ISNUMBER($N{e}),$S{e}<>"x",IFERROR($R{e},1)<=TOL_{idx}),1,0)', f_ctr)
+            ws.write_formula(i0, 20, f'=IFERROR($E{e}*NMPERUG_{idx},"")', n1)
+            ws.write_formula(i0, 21, f'=IF($T{e}=1,$N{e},0)', n1)
+            ws.write_formula(i0, 22, f'=IF($D{e}="B",$G{e},"")', n0)
+            ws.write_formula(i0, 23, f'=IF($D{e}="B",$H{e},"")', n0)
+        ws.conditional_format(R_W, 0, R_W + NW - 1, 23, {
+            "type": "formula", "criteria": f'AND(OR($D{W0}="S",$D{W0}="A"),$T{W0}=0)',
+            "format": wb.add_format({"bg_color": "#F8D7D2"})})
+
+        # ---------------- steps 6-7: group table
+        ws.merge_range(R_G_H - 2, 0, R_G_H - 2, 7, "STEP 6 and 7 — MEAN, SD, SEM, AND IS IT BOUND?", f_band)
+        ws.set_row(R_G_H - 2, 20)
+        ws.write(R_G_H - 1, 0, "One row per dataset and VLP amount. Each shift is measured against that dataset's OWN free-aptamer wells. The t-test is Welch's, which does not assume the two groups scatter equally. Rows with no wells stay empty.", f_note1)
+        gh = ["Dataset", "VLP ug/mL", "n wells", "Mean mP", "SD", "SEM", "Sum of mP", "Sum of mP squared",
+              "Free aptamer mP", "Shift", "SE of the shift", "t", "p (Welch)", "Window used", "% bound",
+              "Verdict", "VLP nM VP1", "Brightness vs free", "VLP if measured", "n", "VLP nM", "sum y", "sum y2"]
+        for c, h in enumerate(gh):
+            ws.write(R_G_H, c, h, f_h)
+        ws.set_row(R_G_H, 46)
+        G0 = R_G + 1
+        for k in range(NGRP):
+            li, vi = divmod(k, NLEV + 1)
+            i0, e = R_G + k, G0 + k
+            free_e = G0 + li * (NLEV + 1) + NLEV
+            lab_ref = f"$G${R_SET + 2 + li}"
+            ws.write_formula(i0, 0, f'=IF({lab_ref}="","",{lab_ref})', F(border=1))
+            if vi == NLEV:
+                ws.write_formula(i0, 1, f'=IF({lab_ref}="","","free aptamer")', f_ctr)
+                cond = f'{RR("D")},"A",{RR("F")},$A{e}'
+                sel = f'({RR("D")}="A")*({RR("F")}=$A{e})*({RR("T")}=1)'
+            else:
+                ws.write_formula(i0, 1, f'=IF(OR({lab_ref}="",$J${R_SET + 2 + vi}=""),"",$J${R_SET + 2 + vi})', n2)
+                cond = f'{RR("D")},"S",{RR("F")},$A{e},{RR("E")},$B{e}'
+                sel = f'({RR("D")}="S")*({RR("F")}=$A{e})*({RR("T")}=1)*({RR("E")}=$B{e})'
+            use = f'{RR("T")},1'
+            ws.write_formula(i0, 2, f'=IF(OR($A{e}="",$B{e}=""),"",COUNTIFS({cond},{use}))', n0)
+            ws.write_formula(i0, 6, f'=IF($C{e}="","",SUMPRODUCT({sel}*{RR("V")}))', n1)
+            ws.write_formula(i0, 7, f'=IF($C{e}="","",SUMPRODUCT({sel}*{RR("V")}^2))', n1)
+            ws.write_formula(i0, 3, f'=IF(OR($C{e}="",$C{e}=0),"",$G{e}/$C{e})', n1)
+            ws.write_formula(i0, 4, f'=IF(OR($C{e}="",$C{e}<2),"",SQRT(MAX(0,($H{e}-$G{e}^2/$C{e})/($C{e}-1))))', n1)
+            ws.write_formula(i0, 5, f'=IF($E{e}="","",$E{e}/SQRT($C{e}))', n1)
+            ws.write_formula(i0, 8, f'=IF(OR($A{e}="",$D${free_e}=""),"",$D${free_e})', n1)
+            if vi == NLEV:
+                for cc in (9, 10, 11, 12, 14):
+                    ws.write_blank(i0, cc, None, n1)
+                ws.write_blank(i0, 13, None, n1)
+                ws.write_blank(i0, 15, None, F(border=1))
+            else:
+                ws.write_formula(i0, 9, f'=IF(OR($D{e}="",$I{e}=""),"",$D{e}-$I{e})', n1)
+                ws.write_formula(i0, 10, f'=IF(OR($F{e}="",$F${free_e}=""),"",SQRT($F{e}^2+$F${free_e}^2))', n1)
+                ws.write_formula(i0, 11, f'=IF(OR($K{e}="",$K{e}=0,$J{e}=""),"",$J{e}/$K{e})', n2)
+                dfw = (f'(($F{e}^2+$F${free_e}^2)^2)/'
+                       f'(IF($C{e}<2,1E+99,$F{e}^4/($C{e}-1))+IF($C${free_e}<2,1E+99,$F${free_e}^4/($C${free_e}-1)))')
+                ws.write_formula(i0, 12, f'=IFERROR(IF($L{e}="","",TDIST(ABS($L{e}),MAX(1,{dfw}),2)),"")', n3)
+                ws.write_formula(i0, 13, f'=IF($C{e}="","",$C${R_K + 1 + li})', n1)
+                ws.write_formula(i0, 14, f'=IFERROR(IF(OR($J{e}="",$N{e}=""),"",$J{e}/$N{e}),"")', pct0)
+                ws.write_formula(i0, 15, f'=IF(OR($J{e}="",$M{e}=""),"",IF(OR($M{e}>=0.05,ABS($J{e})<FLOOR_{idx}),"no binding detected",'
+                                         f'IF(IFERROR($O{e},0)>=0.1,"binds","weak")))', keyt)
+            ws.write_formula(i0, 16, f'=IFERROR(IF($B{e}="free aptamer",0,$B{e}*NMPERUG_{idx}),"")', n1)
+            ws.write_formula(i0, 17, f'=IFERROR(IF(OR($C{e}="",$C{e}=0),"",(SUMIFS({RR("O")},{cond},{use})/$C{e})'
+                                     f'/(SUMIFS({RR("O")},{RR("D")},"A",{RR("F")},$A{e},{use})/$C${free_e})),"")', n2)
+            # numeric helpers: blanks would break the scan's SUMPRODUCTs
+            ws.write_formula(i0, 18, f'=IF(OR($C{e}="",$C{e}=0,$B{e}="free aptamer"),"",$B{e})', n2)
+            ws.write_formula(i0, 19, f'=IF(ISNUMBER($C{e}),$C{e},0)', n0)
+            ws.write_formula(i0, 20, f'=IF(ISNUMBER($Q{e}),$Q{e},0)', n1)
+            ws.write_formula(i0, 21, f'=IF(ISNUMBER($G{e}),$G{e},0)', n1)
+            ws.write_formula(i0, 22, f'=IF(ISNUMBER($H{e}),$H{e},0)', n1)
+        G1 = G0 + NGRP - 1
+        GR = lambda c: f"${c}${G0}:${c}${G1}"
+        ws.write(R_G_H - 1, 25, "detection floor (2 x median replicate SD)", f_note1)
+        ws.write_formula(R_G_H - 1, 28, f'=IFERROR(2*MEDIAN({GR("E")}),0)', n1p)
+        wb.define_name(f"FLOOR_{idx}", f"={P}!$AC${R_G_H}")
+
+        # ---------------- step 8: fit summary
+        ws.merge_range(R_K_H - 2, 0, R_K_H - 2, 7, "STEP 8 — K_d (only where there is a titration)", f_band)
+        ws.set_row(R_K_H - 2, 20)
+        ws.write(R_K_H - 1, 0, "A K_d needs at least 4 different VLP amounts. The model is one-site binding with ligand depletion, fitted to the individual wells. The window is the mP distance between free and fully bound aptamer.", f_note1)
+        kh = ["Dataset", "VLP amounts", "Window used (mP)", "K_d (ug/mL)", "95% from", "95% to",
+              "Window fitted (mP)", "Baseline (mP)", "SSE", "R squared", "df", "Plateau?",
+              "What this fit means"]
+        for c, h in enumerate(kh):
+            ws.write(R_K_H, c, h, f_h)
+        ws.merge_range(R_K_H, 12, R_K_H, 22, "What this fit means", f_h)
+        ws.set_row(R_K_H, 46)
+        for li in range(NLAB):
+            i0, e = R_K + li, R_K + li + 1
+            lab_ref = f"$G${R_SET + 2 + li}"
+            g_lo = G0 + li * (NLEV + 1)
+            g_hi = g_lo + NLEV - 1                      # last level row (the free row is g_hi + 1)
+            c0 = C_SCAN + 10 * li
+            base_r = R_SCAN + nscan                      # first summary row under the scan
+            sv = lambda n: f"{col(c0)}${base_r + n}"     # scan summary value
+            SC1 = f"${col(c0 + 1)}${R_SCAN + 1}:${col(c0 + 1)}${R_SCAN + nscan}"
+            ws.write_formula(i0, 0, f'=IF({lab_ref}="","",{lab_ref})', F(border=1))
+            ws.write_formula(i0, 1, f'=IF({lab_ref}="","",COUNT($S${g_lo}:$S${g_hi}))', n0)
+            ws.write_formula(i0, 2, f'=IF({lab_ref}="","",IF($L{e}="measured",$G{e},WINFIX_{idx}))', n1)
+            ws.write_formula(i0, 3, f'=IF(OR($B{e}=\"\",$B{e}<4),"",{sv(3)}/NMPERUG_{idx})', key2)
+            ws.write_formula(i0, 4, f'=IF(OR($B{e}=\"\",$B{e}<4),"",{sv(6)}/NMPERUG_{idx})', n2)
+            ws.write_formula(i0, 5, f'=IF(OR($B{e}=\"\",$B{e}<4),"",{sv(7)}/NMPERUG_{idx})', n2)
+            ws.write_formula(i0, 6, f'=IF(OR($B{e}=\"\",$B{e}<4),"",{sv(4)})', n1)
+            ws.write_formula(i0, 7, f'=IF(OR($B{e}=\"\",$B{e}<4),"",{sv(5)})', n1)
+            ws.write_formula(i0, 8, f'=IF(OR($B{e}=\"\",$B{e}<4),"",{sv(1)})', n1)
+            ws.write_formula(i0, 9, f'=IF(OR($B{e}=\"\",$B{e}<4),"",IFERROR(1-$I{e}/{sv(9)},""))', n3)
+            ws.write_formula(i0, 10, f'=IF(OR($B{e}=\"\",$B{e}<4),"",{sv(8)})', n0)
+            # plateau: do the two highest VLP amounts give the same shift?
+            top = lambda n: f'INDEX($J${g_lo}:$J${g_hi},MATCH(LARGE($S${g_lo}:$S${g_hi},{n}),$S${g_lo}:$S${g_hi},0))'
+            ws.write_formula(i0, 11, f'=IF(OR($B{e}=\"\",$B{e}<4),"",IFERROR(IF(ABS({top(1)}-{top(2)})/MAX(1,ABS({top(1)}))<0.05,"measured","assumed"),"assumed"))', f_ctr)
+            ws.merge_range(i0, 12, i0, 22, "", f_wrapb)
+            ws.write_formula(i0, 12, f'=IF({lab_ref}="","",IF(OR($B{e}=\"\",$B{e}<4),"No titration on this plate — read the verdict in step 7 instead",'
+                                     f'IF(BASEMODE_{idx}=2,"Baseline fixed at the free aptamer","Baseline fitted")'
+                                     f'&", window "&IF($L{e}="measured","measured from the plateau","assumed at "&TEXT(WINFIX_{idx},"0")&" mP")&". "&'
+                                     f'IF(OR($E{e}<=MIN({SC1})/NMPERUG_{idx}*1.05,$F{e}>=MAX({SC1})/NMPERUG_{idx}/1.05),'
+                                     f'"The 95% range runs off the end of the scan, so these data do not pin K_d down.",'
+                                     f'IF($L{e}="measured","The curve reaches a plateau, so the window is measured and K_d can be quoted.",'
+                                     f'"No plateau, so the window was assumed and K_d leans on it — quote it as an estimate."))))', f_wrapb)
+            ws.set_row(i0, 30)
+
+        # ---------------- the K scan, far to the right
+        for li in range(NLAB):
+            c0 = C_SCAN + 10 * li
+            g_lo = G0 + li * (NLEV + 1)
+            g_hi2 = g_lo + NLEV                           # includes the free-aptamer row
+            NG, ZG = f"$T${g_lo}:$T${g_hi2}", f"$U${g_lo}:$U${g_hi2}"
+            YG, QG = f"$V${g_lo}:$V${g_hi2}", f"$W${g_lo}:$W${g_hi2}"
+            b0 = f"$D${g_hi2}"
+            ws.write(R_SCAN_H - 1, c0, f"K scan — dataset {li + 1}", f_sub)
+            for c, h in enumerate(["log10 K", "K (nM VP1)", "Sf", "Sff", "Sfy", "Window", "Baseline", "SSE", "K if inside 95%"]):
+                ws.write(R_SCAN_H, c0 + c, h, f_h)
+            ws.set_row(R_SCAN_H, 30)
+            n_t, Sy, Syy = f"SUM({NG})", f"SUM({YG})", f"SUM({QG})"
+            for i in range(nscan):
+                r0, e = R_SCAN + i, R_SCAN + i + 1
+                ws.write_number(r0, c0 + 0, round(-1.0 + 4.5 * i / (nscan - 1), 4), n3)
+                ws.write_formula(r0, c0 + 1, f"=10^{col(c0)}{e}", n2)
+                K = f"${col(c0 + 1)}{e}"
+                f_ex = f"(2*{ZG}/((APTNM_{idx}+{ZG}+{K})+SQRT((APTNM_{idx}+{ZG}+{K})^2-4*APTNM_{idx}*{ZG})))"
+                ws.write_formula(r0, c0 + 2, f"=SUMPRODUCT({NG}*IFERROR({f_ex},0))", n3)
+                ws.write_formula(r0, c0 + 3, f"=SUMPRODUCT({NG}*IFERROR({f_ex},0)^2)", n3)
+                ws.write_formula(r0, c0 + 4, f"=SUMPRODUCT({YG}*IFERROR({f_ex},0))", n2)
+                Sf, Sff, Sfy = f"${col(c0 + 2)}{e}", f"${col(c0 + 3)}{e}", f"${col(c0 + 4)}{e}"
+                w_free = f"IFERROR(({Sfy}-{Sf}*{Sy}/{n_t})/({Sff}-{Sf}^2/{n_t}),0)"
+                w_fix = f"IFERROR(({Sfy}-{b0}*{Sf})/{Sff},0)"
+                ws.write_formula(r0, c0 + 5, f"=IF({n_t}=0,0,IF(BASEMODE_{idx}=2,{w_fix},{w_free}))", n1)
+                W = f"${col(c0 + 5)}{e}"
+                ws.write_formula(r0, c0 + 6, f"=IF({n_t}=0,0,IF(BASEMODE_{idx}=2,{b0},IFERROR(({Sy}-{W}*{Sf})/{n_t},0)))", n1)
+                sse_free = f"({Syy}-{Sy}^2/{n_t})-{W}*({Sfy}-{Sf}*{Sy}/{n_t})"
+                sse_fix = f"({Syy}-2*{b0}*{Sy}+{n_t}*{b0}^2)-({Sfy}-{b0}*{Sf})^2/{Sff}"
+                ws.write_formula(r0, c0 + 7, f'=IF({n_t}=0,"",IFERROR(IF(BASEMODE_{idx}=2,{sse_fix},{sse_free}),""))', n2)
+                ws.write_formula(r0, c0 + 8, f'=IFERROR(IF(${col(c0 + 7)}{e}<={col(c0)}${R_SCAN + nscan + 2},${col(c0 + 1)}{e},""),"")', n2)
+            SCOL = lambda c: f"${col(c0 + c)}${R_SCAN + 1}:${col(c0 + c)}${R_SCAN + nscan}"
+            base_r = R_SCAN + nscan
+            mi = f"MATCH({col(c0)}${base_r + 1},{SCOL(7)},0)"
+            rows = [("Smallest SSE", f'=IFERROR(MIN({SCOL(7)}),"")', n2),
+                    ("SSE limit, 95%", f'=IFERROR({col(c0)}${base_r + 1}*(1+FINV(0.05,1,{col(c0)}${base_r + 8})/{col(c0)}${base_r + 8}),"")', n2),
+                    ("Best K (nM VP1)", f'=IFERROR(INDEX({SCOL(1)},{mi}),"")', n2),
+                    ("Window there", f'=IFERROR(INDEX({SCOL(5)},{mi}),"")', n1),
+                    ("Baseline there", f'=IFERROR(INDEX({SCOL(6)},{mi}),"")', n1),
+                    ("95% low (nM)", f'=IFERROR(MIN({SCOL(8)}),"")', n2),
+                    ("95% high (nM)", f'=IFERROR(MAX({SCOL(8)}),"")', n2),
+                    ("df", f"=MAX(1,{n_t}-IF(BASEMODE_{idx}=2,2,3))", n0),
+                    ("Total sum of squares", f'=IFERROR({Syy}-{Sy}^2/{n_t},"")', n2)]
+            for i, (lab, fml, fmt) in enumerate(rows):
+                ws.write(base_r + i, c0 - 1, lab, f_note1)
+                ws.write_formula(base_r + i, c0, fml, fmt)
+
+            # fitted curve for the charts
+            cv = C_CURVE + 3 * li
+            ws.write(R_SCAN_H, cv, f"curve {li + 1}: VLP", f_h)
+            ws.write(R_SCAN_H, cv + 1, "shift", f_h)
+            Kb, Wb = f"{col(c0)}${base_r + 3}", f"{col(c0)}${base_r + 4}"
+            for i in range(NCURVE):
+                r0, e = R_SCAN + i, R_SCAN + i + 1
+                ws.write_number(r0, cv, round(0.1 * (1000 ** (i / (NCURVE - 1))), 4), n3)
+                Z = f"(${col(cv)}{e}*NMPERUG_{idx})"
+                ws.write_formula(r0, cv + 1,
+                                 f'=IF(OR($B${R_K + 1 + li}=\"\",$B${R_K + 1 + li}<4),"",IFERROR({Wb}*2*{Z}/((APTNM_{idx}+{Z}+{Kb})'
+                                 f'+SQRT((APTNM_{idx}+{Z}+{Kb})^2-4*APTNM_{idx}*{Z})),""))', n1)
+
+        # ---------------- step 9: chart
+        ws.merge_range(R_CHART - 2, 0, R_CHART - 2, 7, "STEP 9 — THE BINDING CURVE", f_band)
+        ws.set_row(R_CHART - 2, 20)
+        ws.write(R_CHART - 1, 0, "Points are the measured shifts with their standard error. Lines are the fitted curves; a dataset with no titration shows points only.", f_note1)
+        ch = wb.add_chart({"type": "scatter"})
+        for li in range(NLAB):            # legend names: blank, not "Column I", when a slot is unused
+            ws.write_formula(R_CHART - 1, 25 + li,
+                             f'=IF($G${R_SET + 2 + li}="",REPT(" ",{li + 1}),$G${R_SET + 2 + li})', f_note1)
+        for li in range(NLAB):
+            g_lo = G0 + li * (NLEV + 1)
+            g_hi = g_lo + NLEV - 1
+            cv = C_CURVE + 3 * li
+            ch.add_series({"name": [plates[idx], R_CHART - 1, 25 + li],
+                           "categories": [plates[idx], g_lo - 1, 1, g_hi - 1, 1],
+                           "values": [plates[idx], g_lo - 1, 9, g_hi - 1, 9],
+                           "marker": {"type": "circle", "size": 7,
+                                      "fill": {"color": PALETTE[li]}, "border": {"color": PALETTE[li]}},
+                           "line": {"none": True},
+                           "y_error_bars": {"type": "custom",
+                                            "plus_values": f"={P}!$K${g_lo}:$K${g_hi}",
+                                            "minus_values": f"={P}!$K${g_lo}:$K${g_hi}",
+                                            "line": {"color": PALETTE[li]}}})
+            ch.add_series({"name": f"fit {li + 1}",
+                           "categories": [plates[idx], R_SCAN, cv, R_SCAN + NCURVE - 1, cv],
+                           "values": [plates[idx], R_SCAN, cv + 1, R_SCAN + NCURVE - 1, cv + 1],
+                           "marker": {"type": "none"}, "smooth": True,
+                           "line": {"color": PALETTE[li], "width": 2.0}})
+        ch.set_x_axis({"name": "VLP (ug/mL, log scale)", "log_base": 10, "min": 0.1, "max": 100,
+                       "major_gridlines": {"visible": False}})
+        ch.set_y_axis({"name": "Shift above free aptamer (mP)", "major_gridlines": {"visible": True}})
+        ch.set_title({"name": "Binding on this plate"})
+        ch.set_size({"width": 780, "height": 450})
+        ch.set_legend({"position": "bottom", "delete_series": [2 * i + 1 for i in range(NLAB)]})
+        ws.insert_chart(R_CHART, 0, ch)
+
+        # ---------------- step 10: checks
+        ws.merge_range(R_CHK - 2, 0, R_CHK - 2, 7, "STEP 10 — QUALITY CHECKS", f_band)
+        ws.set_row(R_CHK - 2, 20)
+        for c, h in zip((0, 2, 3, 4), ("Check", "Value", "Verdict", "What it means")):
+            ws.write(R_CHK, c, h, f_h)
+        ws.set_row(R_CHK, 30)
+        free_sds = ",".join(f"$E${G0 + li * (NLEV + 1) + NLEV}" for li in range(NLAB))
+        checks = [
+            ("Fluorescein wells (mP)", f'=IFERROR(AVERAGEIFS({RR("N")},{RR("D")},"F"),"")',
+             '=IF(C{r}="","no fluorescein wells",IF(ABS(C{r}-20)<=5,"Pass",IF(ABS(C{r}-20)<=10,"Caution","Fail")))',
+             "Free fluorescein should read 20 +- 5 mP at the right G. Outside that, suspect the dye, the NaOH or the settings."),
+            ("Free aptamer SD (mP)", f'=IFERROR(MEDIAN({free_sds}),"")',
+             '=IF(C{r}="","",IF(C{r}<=8,"Pass",IF(C{r}<=15,"Caution","Fail")))',
+             "The baseline every shift is measured from. Above about 8 mP the small shifts cannot be trusted."),
+            ("Median replicate SD (mP)", f'=IFERROR(MEDIAN({GR("E")}),"")',
+             '=IF(C{r}="","",IF(C{r}<=10,"Pass",IF(C{r}<=20,"Caution","Fail")))',
+             "How much the wells of a group disagree. Twice this is the detection floor the verdict uses."),
+            ("Detection floor (mP)", f"=FLOOR_{idx}", '=""',
+             "A shift smaller than this is not called real on this plate, however small the p value."),
+            ("Wells dropped", f'=COUNTIFS({RR("D")},"S",{RR("T")},0)+COUNTIFS({RR("D")},"A",{RR("T")},0)',
+             '=IF(C{r}=0,"Pass",IF(C{r}<=3,"Caution","Fail"))',
+             "Wells whose intensity sits far from their replicates, plus any you marked with x."),
+            ("Wells on a tier 2 or 3 blank", f'=COUNTIF({RR("K")},">1")',
+             '=IF(C{r}=0,"Pass","Caution")',
+             "Wells with no blank at their own VLP amount, so a more general blank was used. Normal on a pre-test."),
+            ("Signal over blank", f'=IFERROR(AVERAGEIFS({RR("O")},{RR("D")},"A",{RR("T")},1)'
+                                  f'/(GF_{idx}*POOLPAR_{idx}+2*POOLPERP_{idx}),"")',
+             '=IF(C{r}="","",IF(C{r}>=2,"Pass",IF(C{r}>=1.5,"Caution","Fail")))',
+             "How bright the free aptamer is against the background. Below 2 the plate is underpowered."),
+            ("Blank changes with VLP", f'=IFERROR(SLOPE($I${G0}:$I${G0 + NLEV - 1},$B${G0}:$B${G0 + NLEV - 1}),"")',
+             '=""',
+             "For information: if the background climbs steeply with VLP, the matched blank is doing real work."),
+        ]
+        for i, (lab, val, verd, note) in enumerate(checks):
+            r0, e = R_CHK + 1 + i, R_CHK + 2 + i
+            ws.write(r0, 0, lab, f_txt)
+            ws.write_formula(r0, 2, val, n2)
+            ws.write_formula(r0, 3, verd.format(r=e), f_ctr)
+            ws.merge_range(r0, 4, r0, 10, note, f_note)
+            ws.set_row(r0, 26)
+        for fmt, word in ((f_pass, "Pass"), (f_warn, "Caution"), (f_fail, "Fail")):
+            ws.conditional_format(R_CHK + 1, 3, R_CHK + len(checks), 3,
+                                  {"type": "cell", "criteria": "==", "value": f'"{word}"', "format": fmt})
+
+    for i, p in enumerate(plates):
+        plate_sheet(S[p], i)
+
+    # ============================================================ Compare
+    cs = S["Compare"]
+    cs.set_column("A:A", 22)
+    cs.set_column("B:B", 16)
+    cs.set_column("C:I", 13)
+    cs.set_column("J:J", 21)
+    cs.set_column("K:K", 38)
+    cs.write(0, 0, "Compare the experiments", f_title)
+    cs.write(1, 0, "Every dataset from every plate sheet. Empty rows are unused slots. The chart below shows eight of them — it picks the first eight by itself, and you can type a different dataset name over any of the yellow cells in row 1, far to the right, to swap one in.", f_note1)
+    cs.write(2, 6, "Compare at this VLP (ug/mL):", f_note1)
+    cs.write(2, 9, 28, f_innum)
+    wb.define_name("CMPVLP", "=Compare!$J$3")
+    for c, h in enumerate(["Dataset", "Experiment", "K_d (ug/mL)", "95% from", "95% to", "Window (mP)",
+                           "VLP amounts", "Shift there", "% bound there", "Verdict there", "What this fit means"]):
+        cs.write(3, c, h, f_h)
+    cs.set_row(3, 46)
+    rowi, slots = 4, []
+    for pi in range(nplates):
+        P = f"'{plates[pi]}'"
+        for li in range(NLAB):
+            e = rowi + 1
+            g_lo = R_G + 1 + li * (NLEV + 1)
+            g_hi = g_lo + NLEV - 1
+            k_e = R_K + 1 + li
+            cs.write_formula(rowi, 0, f'=IF({P}!$G${R_SET + 2 + li}="","",{P}!$G${R_SET + 2 + li})', F(border=1))
+            cs.write_formula(rowi, 1, f'=IF($A{e}="","",{P}!$C${R_SET + 1})', F(border=1))
+            for c, src, fmt in ((2, "D", n2), (3, "E", n2), (4, "F", n2), (5, "C", n1), (6, "B", n0)):
+                cs.write_formula(rowi, c, f'=IF($A{e}="","",{P}!${src}${k_e})', fmt)
+            look = f'MATCH(CMPVLP,{P}!$B${g_lo}:$B${g_hi},0)'
+            for c, src, fmt in ((7, "J", n1), (8, "O", pct0), (9, "P", F(border=1))):
+                cs.write_formula(rowi, c, f'=IF($A{e}="","",IFERROR(INDEX({P}!${src}${g_lo}:${src}${g_hi},{look}),"—"))', fmt)
+            cs.write_formula(rowi, 10, f'=IF($A{e}="","",{P}!$M${k_e})', f_wrapb)
+            cs.set_row(rowi, 40)
+            slots.append((plates[pi], li, rowi))
+            rowi += 1
+    cs.write(rowi + 1, 0, "A dash means that VLP amount was not used on that plate.", f_note1)
+
+    # ---- behind the chart: every dataset of every plate gathered onto this sheet, so the
+    #      combined chart can show any eight of them without volatile INDIRECT references
+    NSLOT = nplates * NLAB
+    C_SN = 20                              # slot names, then a 1..n counter for the used ones
+    C_CX = C_SN + 2                        # fitted curve x, one column per slot
+    C_CY = C_CX + NSLOT                    # fitted curve y
+    C_GN = C_CY + NSLOT                    # stacked group rows: name, VLP, shift, SE
+    C_PK = C_GN + 5                        # eight chart slots, five columns each
+    cs.write(0, C_SN, "Behind the chart — nothing to type here. The yellow cells to the right pick what the chart shows.", f_note1)
+    for s_i, (pname, li, _r) in enumerate(slots):
+        Q = f"'{pname}'"
+        g = f"{Q}!$G${R_SET + 2 + li}"
+        nm = f'=IF({g}="","",{g})'   # an empty dataset cell reads back as 0, not blank
+        cs.write_formula(1 + s_i, C_SN, nm, f_note1)
+        cs.write_formula(1 + s_i, C_SN + 1,
+                         f'=IF(${col(C_SN)}${2 + s_i}="","",'
+                         f'SUMPRODUCT((LEN(${col(C_SN)}$2:${col(C_SN)}${2 + s_i})>0)*1))', n0)
+        cv = C_CURVE + 3 * li
+        for k in range(NCURVE):
+            cs.write_formula(1 + k, C_CX + s_i, f"={Q}!${col(cv)}${R_SCAN + 1 + k}", n2)
+            cs.write_formula(1 + k, C_CY + s_i, f"={Q}!${col(cv + 1)}${R_SCAN + 1 + k}", n2)
+        g_lo = R_G + 1 + li * (NLEV + 1)
+        for k in range(NLEV):
+            r = 1 + s_i * NLEV + k
+            cs.write_formula(r, C_GN, nm, f_note1)
+            for cc_, src in ((1, "B"), (2, "J"), (3, "K")):
+                cs.write_formula(r, C_GN + cc_, f"={Q}!${src}${g_lo + k}", n2)
+
+    RSN = f"${col(C_SN)}$2:${col(C_SN)}${1 + NSLOT}"
+    RCNT = f"${col(C_SN + 1)}$2:${col(C_SN + 1)}${1 + NSLOT}"
+    RGN = f"${col(C_GN)}$2:${col(C_GN)}${1 + NSLOT * NLEV}"
+    RCX = f"${col(C_CX)}$2:${col(C_CY - 1)}${1 + NCURVE}"
+    RCY = f"${col(C_CY)}$2:${col(C_GN - 1)}${1 + NCURVE}"
+    GV = lambda o: f"${col(C_GN + o)}$2:${col(C_GN + o)}${1 + NSLOT * NLEV}"
+
+    cc = wb.add_chart({"type": "scatter"})
+    for j in range(8):
+        c0 = C_PK + 5 * j
+        pk = f"${col(c0)}$1"
+        cs.write_formula(0, c0, f'=IFERROR(INDEX({RSN},MATCH({j + 1},{RCNT},0)),"")', f_in)
+        cs.write_formula(0, c0 + 1, f'=IF({pk}="",REPT(" ",{j + 1}),{pk})', f_note1)
+        mrow, mcol = f"MATCH({pk},{RGN},0)", f"MATCH({pk},{RSN},0)"
+        for k in range(NLEV):
+            for o in (1, 2, 3):
+                cs.write_formula(1 + k, c0 + o - 1,
+                                 f'=IFERROR(INDEX({GV(o)},{mrow}+{k}),"")', n2)
+        for k in range(NCURVE):
+            cs.write_formula(1 + k, c0 + 3, f'=IFERROR(INDEX({RCX},{k + 1},{mcol}),"")', n2)
+            cs.write_formula(1 + k, c0 + 4, f'=IFERROR(INDEX({RCY},{k + 1},{mcol}),"")', n2)
+        clr = PALETTE[j % len(PALETTE)]
+        cn = "Compare"
+        cc.add_series({"name": [cn, 0, c0 + 1],
+                       "categories": [cn, 1, c0, NLEV, c0],
+                       "values": [cn, 1, c0 + 1, NLEV, c0 + 1],
+                       "marker": {"type": "circle", "size": 7, "fill": {"color": clr}, "border": {"color": clr}},
+                       "line": {"none": True},
+                       "y_error_bars": {"type": "custom",
+                                        "plus_values": f"=Compare!${col(c0 + 2)}$2:${col(c0 + 2)}${1 + NLEV}",
+                                        "minus_values": f"=Compare!${col(c0 + 2)}$2:${col(c0 + 2)}${1 + NLEV}",
+                                        "line": {"color": clr}}})
+        cc.add_series({"name": f"fit {j + 1}",
+                       "categories": [cn, 1, c0 + 3, NCURVE, c0 + 3],
+                       "values": [cn, 1, c0 + 4, NCURVE, c0 + 4],
+                       "marker": {"type": "none"}, "smooth": True, "line": {"color": clr, "width": 2.0}})
+    cs.write(0, C_PK - 1, "Chart picks:", f_sub)
+    cc.set_x_axis({"name": "VLP (ug/mL, log scale)", "log_base": 10, "min": 0.1, "max": 100,
+                   "major_gridlines": {"visible": False}})
+    cc.set_y_axis({"name": "Shift above free aptamer (mP)", "major_gridlines": {"visible": True}})
+    cc.set_title({"name": "All experiments on one scale"})
+    cc.set_size({"width": 920, "height": 540})
+    cc.set_legend({"position": "bottom", "delete_series": [2 * i + 1 for i in range(8)]})
+    cs.insert_chart(rowi + 3, 0, cc)
+
+    # ============================================================ Start here
+    sh = S["Start here"]
+    sh.set_column("A:A", 30)
+    sh.set_column("B:B", 76)
+    sh.set_column("C:C", 14)
+    sh.set_column("D:D", 21)
+    sh.set_column("E:F", 14)
+    sh.set_column("G:G", 18)
+    sh.write(0, 0, "FP analysis workbook", f_title)
+    sh.write(1, 0, "One sheet per experiment. Fill a plate sheet in from the top; everything below looks after itself.", f_note1)
+    sh.write(3, 0, "What to do", f_sub)
+    for i, (a, b) in enumerate([
+            ("1. Settings", "Name the experiment, type the G factor and the aptamer concentration, name the datasets, and list the VLP amounts you used."),
+            ("2. Paste", "Paste the two raw 8x12 tables from the Tecan export: parallel first, then perpendicular."),
+            ("3. Map", "Mark every well: its role, its VLP amount, and which dataset it belongs to."),
+            ("4. Read it off", "Step 7 says whether each dataset binds and by how much. Step 8 gives K_d wherever there is a titration."),
+            ("5. Compare", "The Compare sheet puts every dataset into one table and one chart.")]):
+        sh.write(4 + i, 0, a, f_bold)
+        sh.write(4 + i, 1, b, f_txt)
+        sh.set_row(4 + i, 26)
+    sh.write(10, 0, "Colours", f_sub)
+    for i, (a, b, fm) in enumerate([("Yellow", "you type it", f_in), ("Blue text", "a number you typed or pasted", F(font_color="#0000FF")),
+                                    ("Black", "a formula", F()), ("Red row", "a well left out of the averages", F(bg_color="#F8D7D2")),
+                                    ("Blue fill", "a result worth quoting", F(bg_color="#DDEBF7"))]):
+        sh.write(11 + i, 0, a, fm)
+        sh.write(11 + i, 1, b, f_txt)
+    sh.write(17, 0, "Every dataset in this file", f_sub)
+    for c, h in enumerate(["Dataset", "Experiment", "At VLP (ug/mL)", "Binds?", "Shift (mP)", "% bound", "K_d (ug/mL)"]):
+        sh.write(18, c, h, f_h)
+    sh.set_row(18, 30)
+    for i, (pn, li, crow) in enumerate(slots):
+        r0, e, ce = 19 + i, 20 + i, crow + 1
+        Q = f"'{pn}'"
+        g_lo = R_G + 1 + li * (NLEV + 1)
+        g_hi = g_lo + NLEV - 1
+        SS = f"{Q}!$S${g_lo}:$S${g_hi}"            # VLP, but only where it was measured
+        top = f"LARGE({SS},1)"
+        at = lambda c_: f'IFERROR(INDEX({Q}!${c_}${g_lo}:${c_}${g_hi},MATCH({top},{SS},0)),"")'
+        sh.write_formula(r0, 0, f'=IF(Compare!$A{ce}="","",Compare!$A{ce})', F(border=1))
+        sh.write_formula(r0, 1, f'=IF($A{e}="","",Compare!$B{ce})', F(border=1))
+        sh.write_formula(r0, 2, f'=IF($A{e}="","",IFERROR({top},""))', n1)
+        sh.write_formula(r0, 3, f'=IF($A{e}="","",{at("P")})', keyt)
+        sh.write_formula(r0, 4, f'=IF($A{e}="","",{at("J")})', n1)
+        sh.write_formula(r0, 5, f'=IF($A{e}="","",{at("O")})', pct0)
+        k_e = R_K + 1 + li          # only quote K_d where the curve actually pins it down
+        sh.write_formula(r0, 6, f'=IF($A{e}="","",IF({Q}!$L${k_e}="measured",Compare!$C{ce},'
+                                f'IF(N({Q}!$B${k_e})>=4,"not pinned down","")))', n2)
+    sh.write(19 + len(slots) + 1, 0,
+             "Each dataset is read at the highest VLP amount it was actually measured at, which is the "
+             "strongest evidence that plate holds. K_d is blank unless that dataset had a titration. "
+             "To compare every dataset at one common VLP amount instead, use the Compare sheet.", f_note1)
+
+    # ============================================================ Glossary
+    gl = S["Glossary"]
+    gl.set_column("A:A", 28)
+    gl.set_column("B:B", 88)
+    gl.set_column("C:C", 18)
+    gl.write(0, 0, "The words this file uses", f_title)
+    for c, h in enumerate(["Term", "In plain words", "Where"]):
+        gl.write(2, c, h, f_h)
+    terms = [
+        ("Role", "What a well holds: S = aptamer + VLP, B = VLP only, A = aptamer alone, AB = aptamer buffer, F = fluorescein, FB = NaOH, VB = VLP buffer.", "Step 2"),
+        ("Dataset", "One aptamer or condition. A plate can carry several; each gets its own free aptamer, verdict and curve.", "Step 2"),
+        ("Background", "What a well reads with no aptamer in it: buffer, plate and VLP scatter. Taken off each channel separately, before mP.", "Step 4"),
+        ("Matched blank", "A blank taken from wells at the same VLP amount rather than one average for the whole plate. VLP scatters light, so the background grows with it.", "Step 4"),
+        ("Blank tier", "1 = blank wells of the same dataset at that VLP. 2 = any blank well at that VLP. 3 = the median of every blank well, used only if neither exists. AB = the aptamer-buffer wells, used for the aptamer-alone wells when that setting is 2.", "Step 4"),
+        ("G factor", "Instrument correction that makes the two channels equally sensitive. Applied to the raw parallel counts.", "Settings"),
+        ("mP", "Polarization x 1000. A free aptamer tumbles fast and reads low; bound to a VLP it tumbles slowly and reads high.", "Step 5"),
+        ("Total intensity", "All the light from a well: G x parallel + 2 x perpendicular. A drop on binding means the dye is partly quenched.", "Step 5"),
+        ("Shift", "Mean mP of aptamer + VLP minus the mean mP of that dataset's own free aptamer. This is the binding signal.", "Step 6"),
+        ("SD", "How far one well typically sits from its group's average.", "Step 6"),
+        ("SEM", "How well the average itself is known: SD divided by the square root of the number of wells. Always smaller than SD.", "Step 6"),
+        ("Welch t-test", "Asks whether a shift could be chance. It does not assume the two groups scatter equally, which matters because free-aptamer wells are usually tighter.", "Step 7"),
+        ("p", "The chance of a shift this big if there were no binding at all. Below 0.05 is the usual line.", "Step 7"),
+        ("Detection floor", "Twice the median replicate SD of the plate. A shift below it is not called real even when p is small, because the plate cannot resolve it.", "Step 7"),
+        ("Verdict", "no binding detected = the shift could be chance (p 0.05 or more) or is smaller than the detection floor. weak = real but under 10 % bound. binds = real and 10 % bound or more.", "Step 7"),
+        ("Window", "The mP distance between free aptamer and fully bound aptamer. % bound = shift divided by the window.", "Steps 7, 8"),
+        ("Plateau", "The curve flattening at high VLP. Without it the window can only be assumed, and K_d becomes an estimate.", "Step 8"),
+        ("K_d", "The VLP amount at which half the aptamer is bound. Smaller means tighter. It is an apparent value here, because a VLP carries many sites.", "Step 8"),
+        ("Ligand depletion", "A tight aptamer uses up a real share of the sites, so free VLP is less than the amount added. The fit allows for this.", "Step 8"),
+        ("Baseline", "Where the fitted curve starts: fitted, or forced to the measured free aptamer. The choice can move K_d, so the file always says which was used.", "Step 8"),
+        ("SSE", "Sum of squared residuals: how far the curve misses the points in total. The best curve has the smallest.", "Step 8"),
+        ("R squared", "The share of the variation in the data the curve explains. 1 is perfect, 0 is no better than a flat line.", "Step 8"),
+        ("95% range", "The K_d values that fit nearly as well as the best one. A wide range means K_d is not pinned down.", "Step 8"),
+    ]
+    for i, (a, b, c) in enumerate(terms):
+        gl.write(3 + i, 0, a, f_bold)
+        gl.write(3 + i, 1, b, f_txt)
+        gl.write(3 + i, 2, c, f_note1)
+        gl.set_row(3 + i, 28)
+
+    wb.close()
+    return out
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out")
+    ap.add_argument("--plates", type=int, default=6)
+    ap.add_argument("--scan", type=int, default=121)
+    a = ap.parse_args()
+    print("wrote", build(a.out, a.plates, a.scan))
