@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reusable FP analysis workbook: any plate, any map, several experiments in one file.
 
-  python3 -I make_fp_workbook.py OUT.xlsx [--plates 6] [--scan 121]
+  python3 -I make_fp_workbook.py OUT.xlsx [--plates 6] [--scan 321] [--levels 24]
 
 One sheet per experiment. On each sheet you paste the two raw 8x12 tables, type the
 settings, and mark the map (role / VLP / dataset). Everything else is a live formula:
@@ -16,7 +16,7 @@ import xlsxwriter
 
 LET = "ABCDEFGH"
 NLAB = 4                       # dataset slots per plate sheet
-NLEV = 12                      # VLP levels per plate sheet
+NLEV = 24                      # VLP levels per plate sheet (set by set_levels; --levels on the command line)
 PALETTE = ["#257DE0", "#F47230", "#00B894", "#F2A600", "#EE7FAC", "#008A17", "#7A5AF8", "#B5540E"]
 
 # ---------------------------------------------------------------- sheet geometry (0-indexed rows)
@@ -28,7 +28,7 @@ R_VLP_H, R_VLP = 52, 53
 R_LAB_H, R_LAB = 63, 64
 R_W_H, R_W = 75, 76            # 96-well table
 R_G_H, R_G = 174, 175          # group table
-R_K_H, R_K = 230, 231          # per-dataset fit summary
+R_K_H, R_K = 230, 231          # per-dataset fit summary      (these four move with the number of levels)
 R_CHK = 240
 R_CHART = 256
 C_SCAN = 30                    # K scan tables, 10 columns apart
@@ -37,11 +37,26 @@ C_CURVE = 74
 NSAFE = 7                      # chart-data columns per dataset: dots x,y,sd | fit x,y | free-aptamer line x,y
 C_SAFE = C_CURVE + 3 * NLAB + 1      # chart-safe numeric copy of dots, fit and free line
 NCURVE = 61
+C_LEV = C_SAFE + NSAFE * NLAB + 1   # the list of VLP levels read from the map (one cell per level)
 FITCHK = 8                     # position of the 'Fit calculated' check in the Step 10 list (after Map complete = 0)
 PARK = 1E-9                    # unused chart points are parked here, off the log axis (min 0.1)
 
 NW = 96
-NGRP = NLAB * (NLEV + 1)       # every dataset x (12 levels + its free aptamer)
+NGRP = NLAB * (NLEV + 1)       # every dataset x (its levels + its free aptamer)
+
+
+def set_levels(n):
+    """Size the sheet for n VLP levels: the group table grows, so everything below it moves down."""
+    global NLEV, NGRP, R_K_H, R_K, R_CHK, R_CHART
+    NLEV = int(n)
+    NGRP = NLAB * (NLEV + 1)
+    R_K_H = R_G + NGRP + 3
+    R_K = R_K_H + 1
+    R_CHK = R_K + NLAB + 5
+    R_CHART = R_CHK + 16
+
+
+set_levels(NLEV)
 
 
 def col(i):
@@ -53,10 +68,12 @@ def col(i):
     return s
 
 
-def build(out, nplates, nscan, fills=None):
+def build(out, nplates, nscan, fills=None, nlev=None):
     """fills[i], when given, pre-fills plate sheet i. Keys: name, date, g, gain, apt_nM,
-    window, basemode, tol, datasets (4 names), levels (12 or fewer), par, perp (8x12 grids
+    window, basemode, tol, datasets (4 names), levels (up to NLEV), par, perp (8x12 grids
     of numbers or None), role, vlp, label (8x12 grids of strings/numbers or None)."""
+    if nlev:
+        set_levels(nlev)
     fills = list(fills or [])
     fills += [None] * (nplates - len(fills))
     wb = xlsxwriter.Workbook(out, {"default_format_properties": {"font_name": "Arial", "font_size": 10}})
@@ -78,6 +95,7 @@ def build(out, nplates, nscan, fills=None):
     f_inctr = F(font_color="#0000FF", bg_color="#FFF2CC", border=1, align="center", bold=True)
     f_data = F(font_color="#0000FF", num_format="#,##0", border=1)
     n0, n1, n2, n3 = (F(num_format=x, border=1) for x in ("#,##0", "0.0", "0.00", "0.000"))
+    n_gen = F(num_format="General", border=1)
     n0p, n1p, n2p = (F(num_format=x) for x in ("#,##0", "0.0", "0.00"))
     pct0 = F(num_format="0%", border=1)
     key2 = F(bold=True, font_color=DARK, num_format="0.00", bg_color="#DDEBF7", border=1)
@@ -118,7 +136,7 @@ def build(out, nplates, nscan, fills=None):
         ws.set_column("P:P", 21)
         ws.set_column("E:E", 11)
         ws.set_column(C_SCAN - 1, C_SCAN + 10 * NLAB, 11)
-        ws.set_column(C_CURVE, C_SAFE + NSAFE * NLAB, 11)
+        ws.set_column(C_CURVE, C_LEV, 11)
         ws.write(0, 0, f"{plates[idx]} — one experiment, calculated step by step", f_title)
         ws.write(1, 0, "Yellow cells are the only ones you type in. Work down the sheet: settings, paste, map, then everything else, including the dataset and VLP lists in the settings, fills itself in.", f_note1)
 
@@ -160,18 +178,20 @@ def build(out, nplates, nscan, fills=None):
                                  f'=IFERROR(INDEX($Z${R_W + 1}:$Z${R_W + NW},'
                                  f'MATCH({k + 1},$Y${R_W + 1}:$Y${R_W + NW},0)),"")', F(border=1))
         ws.write(R_SET - 1, 8, "VLP levels on this plate (ug/mL)", f_sub)
-        ws.write(R_SET, 8, "read from the map", f_note1)
+        ws.write(R_SET, 8, f"read from the map ({NLEV} at most)", f_note1)
+        ws.write(R_SET + 1, 8, f"The list is in column {col(C_LEV)},", f_note1)
+        ws.write(R_SET + 2, 8, f"rows {R_SCAN + 1} to {R_SCAN + NLEV}.", f_note1)
         levs = list(D.get("levels") or [])
         vgrid = f"$B${R_VLP + 1}:$M${R_VLP + 8}"
+        ws.write(R_SCAN_H, C_LEV, "VLP levels read from the map (ug/mL)", f_h)
         for k in range(NLEV):
-            ws.write(R_SET + 1 + k, 8, f"Level {k + 1}", f_note1)
             if k < len(levs):                                    # an explicit override
-                ws.write(R_SET + 1 + k, 9, levs[k], f_innum)
+                ws.write(R_SCAN + k, C_LEV, levs[k], f_innum)
             elif k == 0:
-                ws.write_formula(R_SET + 1, 9, f'=IFERROR(LARGE({vgrid},1),"")', n2)
+                ws.write_formula(R_SCAN, C_LEV, f'=IFERROR(LARGE({vgrid},1),"")', n2)
             else:
-                pv = f"$J${R_SET + 1 + k}"                      # the level above this one
-                ws.write_formula(R_SET + 1 + k, 9,
+                pv = f"${col(C_LEV)}${R_SCAN + k}"               # the level above this one
+                ws.write_formula(R_SCAN + k, C_LEV,
                                  f'=IF({pv}="","",IFERROR(LARGE({vgrid},COUNTIF({vgrid},">="&{pv})+1),""))', n2)
         ws.set_column("L:L", 14)
         ws.set_column("F:F", 13)
@@ -316,7 +336,7 @@ def build(out, nplates, nscan, fills=None):
                 cond = f'{RR("D")},"A",{RR("F")},$A{e}'
                 sel = f'({RR("D")}="A")*({RR("F")}=$A{e})*({RR("T")}=1)'
             else:
-                ws.write_formula(i0, 1, f'=IF(OR({lab_ref}="",$J${R_SET + 2 + vi}=""),"",$J${R_SET + 2 + vi})', n2)
+                ws.write_formula(i0, 1, f'=IF(OR({lab_ref}="",${col(C_LEV)}${R_SCAN + 1 + vi}=""),"",${col(C_LEV)}${R_SCAN + 1 + vi})', n2)
                 cond = f'{RR("D")},"S",{RR("F")},$A{e},{RR("E")},$B{e}'
                 sel = f'({RR("D")}="S")*({RR("F")}=$A{e})*({RR("T")}=1)*({RR("E")}=$B{e})'
             use = f'{RR("T")},1'
@@ -488,7 +508,7 @@ def build(out, nplates, nscan, fills=None):
             for k in range(NLEV):
                 e = g_lo + k
                 ok = f"AND(ISNUMBER($S{e}),IF({CM}=1,ISNUMBER($D{e}),ISNUMBER($J{e})))"
-                ws.write_formula(R_SCAN + k, sc, f"=IF({ok},$S{e},{PARK})", n3)
+                ws.write_formula(R_SCAN + k, sc, f"=IF({ok},$S{e},{PARK})", n_gen)
                 ws.write_formula(R_SCAN + k, sc + 1, f"=IF({ok},IF({CM}=1,$D{e},$J{e}),0)", n2)
                 ws.write_formula(R_SCAN + k, sc + 2, f"=IF({ok},IF(ISNUMBER($E{e}),$E{e},0),0)", n2)
             for k in range(NCURVE):
@@ -526,6 +546,10 @@ def build(out, nplates, nscan, fills=None):
                            "marker": {"type": "circle", "size": 8,
                                       "fill": {"color": PALETTE[li]}, "border": {"color": "#FFFFFF", "width": 1}},
                            "line": {"none": True},
+                           # "X value" label: the VLP amount of each dot (Excel's name for it is showCatName).
+                           # The x cells are formatted General, so 5.5 reads 5.5 and 28 reads 28.
+                           "data_labels": {"value": False, "category": True, "position": "below",
+                                           "font": {"size": 8, "color": "#555555", "rotation": -90}},
                            "y_error_bars": {"type": "custom", "plus_values": sd, "minus_values": sd,
                                             "line": {"color": PALETTE[li], "width": 1.25}}})
             ch.add_series({"name": f"fit {li + 1}",
@@ -555,7 +579,7 @@ def build(out, nplates, nscan, fills=None):
         free_sds = ",".join(f"$E${G0 + li * (NLEV + 1) + NLEV}" for li in range(NLAB))
         nS = f'COUNTIF({RR("D")},"S")+COUNTIF({RR("D")},"A")'
         vg = f"$B${R_VLP + 1}:$M${R_VLP + 8}"
-        too_many_lv = f'IFERROR(IF(ISNUMBER(LARGE({vg},COUNTIF({vg},">="&$J${R_SET + 1 + NLEV})+1)),1,0),0)'
+        too_many_lv = f'IFERROR(IF(ISNUMBER(LARGE({vg},COUNTIF({vg},">="&${col(C_LEV)}${R_SCAN + NLEV})+1)),1,0),0)'
         fit_empty = "=" + "+".join(
             f'IF(AND(N($B${R_K + 1 + li})>=4,MAX(${col(C_SCAN + 10 * li + 3)}${R_SCAN + 1}:${col(C_SCAN + 10 * li + 3)}${R_SCAN + nscan})<=0),1,0)'
             for li in range(NLAB))
@@ -563,9 +587,9 @@ def build(out, nplates, nscan, fills=None):
             ("Map complete (problems found)",
              f'=IF({nS}=0,"",SUMPRODUCT(({RR("D")}="S")*({RR("E")}=""))'
              f'+SUMPRODUCT((({RR("D")}="S")+({RR("D")}="A"))*({RR("F")}=""))'
-             f'+MAX(0,MAX({RR("Y")})-{NLAB})+IF($J${R_SET + 1 + NLEV}="",0,{too_many_lv}))',
+             f'+MAX(0,MAX({RR("Y")})-{NLAB})+IF(${col(C_LEV)}${R_SCAN + NLEV}="",0,{too_many_lv}))',
              '=IF(C{r}="","",IF(C{r}=0,"Pass","Fail"))',
-             f"Counts aptamer + VLP wells with no VLP amount, aptamer wells with no dataset name, datasets beyond the {NLAB} a plate sheet holds, and VLP levels beyond {NLEV}. Anything above 0 means part of the plate is being ignored."),
+             f"Counts aptamer + VLP wells with no VLP amount, aptamer wells with no dataset name, datasets beyond the {NLAB} a plate sheet holds, and VLP levels beyond the {NLEV} this file was built for (ask for a file with more levels). Anything above 0 means part of the plate is being ignored."),
             ("Fluorescein wells (mP)", f'=IFERROR(AVERAGEIFS({RR("N")},{RR("D")},"F"),"")',
              '=IF(C{r}="","no fluorescein wells",IF(ABS(C{r}-20)<=5,"Pass",IF(ABS(C{r}-20)<=10,"Caution","Fail")))',
              "Free fluorescein should read 20 +- 5 mP at the right G. Outside that, suspect the dye, the NaOH or the settings."),
@@ -825,5 +849,6 @@ if __name__ == "__main__":
     ap.add_argument("out")
     ap.add_argument("--plates", type=int, default=6)
     ap.add_argument("--scan", type=int, default=321)
+    ap.add_argument("--levels", type=int, default=24, help="most VLP levels one plate sheet can hold")
     a = ap.parse_args()
-    print("wrote", build(a.out, a.plates, a.scan))
+    print("wrote", build(a.out, a.plates, a.scan, nlev=a.levels))
