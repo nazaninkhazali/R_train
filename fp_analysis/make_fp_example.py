@@ -110,7 +110,7 @@ def main(out):
              basemode=1, datasets=["SMV25 full", "SMV25 variable", "M6-2 full", "M6-2 variable"],
              levels=[70], par=p3, perp=q3, role=r3, vlp=v3, label=l3),
     ]
-    build(out, 3, 121, fills=fills)
+    build(out, 3, 321, fills=fills)
     print("wrote", out)
 
 

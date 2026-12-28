@@ -385,7 +385,7 @@ def build(out, nplates, nscan, fills=None):
             n_t, Sy, Syy = f"SUM({NG})", f"SUM({YG})", f"SUM({QG})"
             for i in range(nscan):
                 r0, e = R_SCAN + i, R_SCAN + i + 1
-                ws.write_number(r0, c0 + 0, round(-1.0 + 4.5 * i / (nscan - 1), 4), n3)
+                ws.write_number(r0, c0 + 0, round(-0.5 + 4.0 * i / (nscan - 1), 4), n3)
                 ws.write_formula(r0, c0 + 1, f"=10^{col(c0)}{e}", n2)
                 K = f"${col(c0 + 1)}{e}"
                 f_ex = f"(2*{ZG}/((APTNM_{idx}+{ZG}+{K})+SQRT((APTNM_{idx}+{ZG}+{K})^2-4*APTNM_{idx}*{ZG})))"
@@ -722,6 +722,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--plates", type=int, default=6)
-    ap.add_argument("--scan", type=int, default=121)
+    ap.add_argument("--scan", type=int, default=321)
     a = ap.parse_args()
     print("wrote", build(a.out, a.plates, a.scan))
