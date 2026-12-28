@@ -34,7 +34,8 @@ R_CHART = 256
 C_SCAN = 30                    # K scan tables, 10 columns apart
 R_SCAN_H, R_SCAN = 3, 4
 C_CURVE = 74
-NSAFE = 7                      # chart-data columns per dataset: dots x,y,sd | fit x,y | free-aptamer line x,y
+NSAFE = 13                     # chart-data columns per dataset: dots x,y,sd | tested range lo,hi | fit over the tested range x,y |
+                               #   fit below it x,y | fit above it x,y | free-aptamer line x,y
 C_SAFE = C_CURVE + 3 * NLAB + 1      # chart-safe numeric copy of dots, fit and free line
 NCURVE = 61
 C_LEV = C_SAFE + NSAFE * NLAB + 1   # the list of VLP levels read from the map (one cell per level)
@@ -426,6 +427,7 @@ def build(out, nplates, nscan, fills=None, nlev=None):
         ws.write(R_SCAN_H - 2, C_SCAN, "K scan = the working behind Step 8. For each of 321 trial K_d values the file works out the best window and "
                  "baseline and the sum of squared errors (SSE); the smallest SSE is the best fit, and the trials within the F-test limit give the 95% range. "
                  "One block per dataset slot (1 to 4); unused slots stay empty. Nothing to type.", f_note1)
+        KW = {}                                   # K and window cells of each dataset, for the chart curves
         for li in range(NLAB):
             c0 = C_SCAN + 10 * li
             g_lo = G0 + li * (NLEV + 1)
@@ -481,6 +483,7 @@ def build(out, nplates, nscan, fills=None, nlev=None):
             ws.write(R_SCAN_H, cv, f"curve {li + 1}: VLP", f_h)
             ws.write(R_SCAN_H, cv + 1, "shift", f_h)
             Kb, Wb = f"{col(c0)}${base_r + 3}", f"{col(c0)}${base_r + 4}"
+            KW[li] = (Kb, Wb)
             for i in range(NCURVE):
                 r0, e = R_SCAN + i, R_SCAN + i + 1
                 ws.write_number(r0, cv, round(0.1 * (1000 ** (i / (NCURVE - 1))), 4), n3)
@@ -503,7 +506,9 @@ def build(out, nplates, nscan, fills=None, nlev=None):
             cv = C_CURVE + 3 * li
             sc = C_SAFE + NSAFE * li
             k_e = R_K + 1 + li
-            for c, h in enumerate([f"dataset {li + 1}: VLP", "y (mP or shift)", "SD", "fit: VLP", "fit: y", "free line: VLP", "free line: mP"]):
+            for c, h in enumerate([f"dataset {li + 1}: VLP", "y (mP or shift)", "SD", "tested from", "tested to",
+                                   "fit, tested range: VLP", "fit, tested range: y", "fit below: VLP", "fit below: y",
+                                   "fit above: VLP", "fit above: y", "free line: VLP", "free line: mP"]):
                 ws.write(R_SCAN_H, sc + c, h, f_h)
             for k in range(NLEV):
                 e = g_lo + k
@@ -511,20 +516,35 @@ def build(out, nplates, nscan, fills=None, nlev=None):
                 ws.write_formula(R_SCAN + k, sc, f"=IF({ok},$S{e},{PARK})", n_gen)
                 ws.write_formula(R_SCAN + k, sc + 1, f"=IF({ok},IF({CM}=1,$D{e},$J{e}),0)", n2)
                 ws.write_formula(R_SCAN + k, sc + 2, f"=IF({ok},IF(ISNUMBER($E{e}),$E{e},0),0)", n2)
+            # The tested range is the lowest to the highest VLP amount that has a dot. The curve is drawn solid
+            # inside it and dotted below and above it (an extrapolation, not data). Each piece has its own
+            # log-spaced x grid that starts and ends exactly on the boundary, so the pieces join.
+            XD = f"${col(sc)}${R_SCAN + 1}:${col(sc)}${R_SCAN + NLEV}"
+            LO, HI = f"${col(sc + 3)}${R_SCAN + 1}", f"${col(sc + 4)}${R_SCAN + 1}"
+            ws.write_formula(R_SCAN, sc + 3, f'=IFERROR(SMALL({XD},COUNTIF({XD},"<0.000001")+1),"")', n_gen)
+            ws.write_formula(R_SCAN, sc + 4, f'=IF({LO}="","",MAX({XD}))', n_gen)
+            Kb, Wb = KW[li]
+            lift = f"IF(AND({CM}=1,ISNUMBER($H${k_e})),$H${k_e},0)"
+            valid = f"AND(ISNUMBER({LO}),ISNUMBER({HI}),N($B${k_e})>=4,ISNUMBER({Kb}),ISNUMBER({Wb}))"
+            pieces = ((5, LO, HI, "TRUE"), (7, "0.1", LO, f"{LO}>0.1"), (9, HI, "100", f"{HI}<100"))
             for k in range(NCURVE):
-                cx, cy = f"${col(cv)}{R_SCAN + 1 + k}", f"${col(cv + 1)}{R_SCAN + 1 + k}"
-                ws.write_formula(R_SCAN + k, sc + 3, f"=IF(ISNUMBER({cy}),{cx},{PARK})", n3)
-                ws.write_formula(R_SCAN + k, sc + 4,
-                                 f"=IF(ISNUMBER({cy}),{cy}+IF(AND({CM}=1,ISNUMBER($H${k_e})),$H${k_e},0),0)", n2)
+                for off, a, b, cond in pieces:
+                    xc = f"${col(sc + off)}{R_SCAN + 1 + k}"
+                    Z = f"({xc}*NMPERUG_{idx})"
+                    ws.write_formula(R_SCAN + k, sc + off,
+                                     f"=IF(AND({valid},{cond}),{a}*({b}/{a})^({k}/{NCURVE - 1}),{PARK})", n3)
+                    ws.write_formula(R_SCAN + k, sc + off + 1,
+                                     f"=IF(AND({valid},{cond}),IFERROR({Wb}*2*{Z}/((APTNM_{idx}+{Z}+{Kb})"
+                                     f"+SQRT((APTNM_{idx}+{Z}+{Kb})^2-4*APTNM_{idx}*{Z}))+{lift},0),0)", n2)
             fv = f"AND({CM}=1,ISNUMBER($D${free_e}))"
             for k, xv in enumerate((0.1, 100)):
-                ws.write_formula(R_SCAN + k, sc + 5, f"=IF({fv},{xv},{PARK})", n3)
-                ws.write_formula(R_SCAN + k, sc + 6, f"=IF({fv},$D${free_e},0)", n2)
+                ws.write_formula(R_SCAN + k, sc + 11, f"=IF({fv},{xv},{PARK})", n3)
+                ws.write_formula(R_SCAN + k, sc + 12, f"=IF({fv},$D${free_e},0)", n2)
         # caption: says what the dots are, and shouts when none can be drawn
         none_ok = "+".join(f'COUNTIF(${col(C_SAFE + NSAFE * li)}${R_SCAN + 1}:${col(C_SAFE + NSAFE * li)}${R_SCAN + NLEV},">0.01")'
                            for li in range(NLAB))
         ws.write_formula(R_CHART - 1, 0,
-                         f'="Dots = mean of the wells at each VLP amount ("&IF({CM}=1,"actual mP","shift above the free aptamer")&"), bars = SD, line = best fit'
+                         f'="Dots = mean of the wells at each VLP amount ("&IF({CM}=1,"actual mP","shift above the free aptamer")&"), bars = SD, solid line = best fit over the VLP amounts tested, dotted line = the same curve extended below and above them (a trend we assume, not measured)'
                          f'"&IF({CM}=1,", dashed line = free aptamer","")&". Unused datasets are not drawn."'
                          f'&IF(({none_ok})=0,"   NO DOTS CAN BE DRAWN: "&IF({CM}=1,"the VLP amounts or the wells are missing from the map","the free-aptamer wells have no dataset name in the map")&" - see STEP 10.","")',
                          f_note1)
@@ -552,14 +572,18 @@ def build(out, nplates, nscan, fills=None, nlev=None):
                                            "font": {"size": 8, "color": "#555555", "rotation": -90}},
                            "y_error_bars": {"type": "custom", "plus_values": sd, "minus_values": sd,
                                             "line": {"color": PALETTE[li], "width": 1.25}}})
-            ch.add_series({"name": f"fit {li + 1}",
-                           "categories": [plates[idx], R_SCAN, sc + 3, R_SCAN + NCURVE - 1, sc + 3],
-                           "values": [plates[idx], R_SCAN, sc + 4, R_SCAN + NCURVE - 1, sc + 4],
-                           "marker": {"type": "none"}, "smooth": True,
-                           "line": {"color": PALETTE[li], "width": 2.0}})
+            for off, nm_, dash in ((5, "fit, tested range", None), (7, "fit, below tested range", "round_dot"),
+                                   (9, "fit, above tested range", "round_dot")):
+                ln = {"color": PALETTE[li], "width": 2.0}
+                if dash:
+                    ln["dash_type"] = dash
+                ch.add_series({"name": f"{nm_} {li + 1}",
+                               "categories": [plates[idx], R_SCAN, sc + off, R_SCAN + NCURVE - 1, sc + off],
+                               "values": [plates[idx], R_SCAN, sc + off + 1, R_SCAN + NCURVE - 1, sc + off + 1],
+                               "marker": {"type": "none"}, "smooth": True, "line": ln})
             ch.add_series({"name": f"free aptamer {li + 1}",
-                           "categories": [plates[idx], R_SCAN, sc + 5, R_SCAN + 1, sc + 5],
-                           "values": [plates[idx], R_SCAN, sc + 6, R_SCAN + 1, sc + 6],
+                           "categories": [plates[idx], R_SCAN, sc + 11, R_SCAN + 1, sc + 11],
+                           "values": [plates[idx], R_SCAN, sc + 12, R_SCAN + 1, sc + 12],
                            "marker": {"type": "none"},
                            "line": {"color": PALETTE[li], "width": 1.25, "dash_type": "dash"}})
         ch.set_x_axis({"name": "VLP (ug/mL, log scale)", "log_base": 10, "min": 0.1, "max": 100,
@@ -567,7 +591,7 @@ def build(out, nplates, nscan, fills=None, nlev=None):
         ch.set_y_axis({"name": [plates[idx], R_CHART - 1, 25 + NLAB], "major_gridlines": {"visible": True}})
         ch.set_title({"name": "Binding on this plate"})
         ch.set_size({"width": 780, "height": 450})
-        ch.set_legend({"position": "bottom", "delete_series": [3 * i + o for i in range(NLAB) for o in (1, 2)]})
+        ch.set_legend({"position": "bottom", "delete_series": [5 * i + o for i in range(NLAB) for o in (1, 2, 3, 4)]})
         ws.insert_chart(R_CHART, 0, ch)
 
         # ---------------- step 10: checks
@@ -677,10 +701,11 @@ def build(out, nplates, nscan, fills=None, nlev=None):
     #      combined chart can show any eight of them without volatile INDIRECT references
     NSLOT = nplates * NLAB
     C_SN = 20                              # slot names, then a 1..n counter for the used ones
-    C_CX = C_SN + 2                        # fitted curve x, one column per slot
-    C_CY = C_CX + NSLOT                    # fitted curve y
-    C_GN = C_CY + NSLOT                    # stacked group rows: name, VLP, shift, SE
-    C_PK = C_GN + 5                        # eight chart slots, five columns each
+    C_CX = C_SN + 2                        # fitted curve pieces, one column per slot: x then y for each of the
+    #                                        three pieces (tested range, below it, above it)
+    C_GN = C_CX + 6 * NSLOT                # stacked group rows: name, VLP, shift, SE
+    C_PK = C_GN + 5                        # eight chart slots, nine columns each: dots x,y,sd + three curve pieces x,y
+    PKW = 9
     cs.write(0, C_SN, "Behind the chart — nothing to type here. The yellow cells to the right pick what the chart shows.", f_note1)
     for s_i, (pname, li, _r) in enumerate(slots):
         Q = f"'{pname}'"
@@ -690,10 +715,18 @@ def build(out, nplates, nscan, fills=None, nlev=None):
         cs.write_formula(1 + s_i, C_SN + 1,
                          f'=IF(${col(C_SN)}${2 + s_i}="","",'
                          f'SUMPRODUCT((LEN(${col(C_SN)}$2:${col(C_SN)}${2 + s_i})>0)*1))', n0)
-        cv = C_CURVE + 3 * li
+        sc_ = C_SAFE + NSAFE * li
         for k in range(NCURVE):
-            cs.write_formula(1 + k, C_CX + s_i, f"={Q}!${col(cv)}${R_SCAN + 1 + k}", n2)
-            cs.write_formula(1 + k, C_CY + s_i, f"={Q}!${col(cv + 1)}${R_SCAN + 1 + k}", n2)
+            for q_ in range(6):
+                src_ = f"{Q}!${col(sc_ + 5 + q_)}${R_SCAN + 1 + k}"
+                if q_ % 2 == 0:
+                    cs.write_formula(1 + k, C_CX + q_ * NSLOT + s_i, f"={src_}", n3)
+                else:
+                    # this chart plots the shift above the free aptamer, but the plate chart may be in actual mP:
+                    # take the baseline lift back off (only for rows that are really drawn, x above the parking value)
+                    lift_ = f"IF(AND(CHARTMODE_{s_i // NLAB}=1,ISNUMBER({Q}!$H${R_K + 1 + li})),{Q}!$H${R_K + 1 + li},0)"
+                    cs.write_formula(1 + k, C_CX + q_ * NSLOT + s_i,
+                                     f"=IF({Q}!${col(sc_ + 4 + q_)}${R_SCAN + 1 + k}>0.01,{src_}-{lift_},0)", n2)
         g_lo = R_G + 1 + li * (NLEV + 1)
         for k in range(NLEV):
             r = 1 + s_i * NLEV + k
@@ -704,13 +737,12 @@ def build(out, nplates, nscan, fills=None, nlev=None):
     RSN = f"${col(C_SN)}$2:${col(C_SN)}${1 + NSLOT}"
     RCNT = f"${col(C_SN + 1)}$2:${col(C_SN + 1)}${1 + NSLOT}"
     RGN = f"${col(C_GN)}$2:${col(C_GN)}${1 + NSLOT * NLEV}"
-    RCX = f"${col(C_CX)}$2:${col(C_CY - 1)}${1 + NCURVE}"
-    RCY = f"${col(C_CY)}$2:${col(C_GN - 1)}${1 + NCURVE}"
+    RCP = lambda q_: f"${col(C_CX + q_ * NSLOT)}$2:${col(C_CX + (q_ + 1) * NSLOT - 1)}${1 + NCURVE}"
     GV = lambda o: f"${col(C_GN + o)}$2:${col(C_GN + o)}${1 + NSLOT * NLEV}"
 
     cc = wb.add_chart({"type": "scatter"})
     for j in range(8):
-        c0 = C_PK + 5 * j
+        c0 = C_PK + PKW * j
         pk = f"${col(c0)}$1"
         cs.write_formula(0, c0, f'=IFERROR(INDEX({RSN},MATCH({j + 1},{RCNT},0)),"")', f_in)
         cs.write_formula(0, c0 + 1, f'=IF({pk}="",REPT(" ",{j + 1}),{pk})', f_note1)
@@ -723,10 +755,11 @@ def build(out, nplates, nscan, fills=None, nlev=None):
             cs.write_formula(1 + k, c0 + 1, f"=IFERROR(IF({ok},{vy},0),0)", n2)
             cs.write_formula(1 + k, c0 + 2, f"=IFERROR(IF({ok},IF(ISNUMBER({vs}),{vs},0),0),0)", n2)
         for k in range(NCURVE):
-            fx, fy = f"INDEX({RCX},{k + 1},{mcol})", f"INDEX({RCY},{k + 1},{mcol})"
-            ok = f"AND(ISNUMBER({fx}),ISNUMBER({fy}))"
-            cs.write_formula(1 + k, c0 + 3, f"=IFERROR(IF({ok},{fx},{PARK}),{PARK})", n3)
-            cs.write_formula(1 + k, c0 + 4, f"=IFERROR(IF({ok},{fy},0),0)", n2)
+            for q_ in range(3):
+                fx, fy = f"INDEX({RCP(2 * q_)},{k + 1},{mcol})", f"INDEX({RCP(2 * q_ + 1)},{k + 1},{mcol})"
+                ok = f"AND(ISNUMBER({fx}),ISNUMBER({fy}))"
+                cs.write_formula(1 + k, c0 + 3 + 2 * q_, f"=IFERROR(IF({ok},{fx},{PARK}),{PARK})", n3)
+                cs.write_formula(1 + k, c0 + 4 + 2 * q_, f"=IFERROR(IF({ok},{fy},0),0)", n2)
         clr = PALETTE[j % len(PALETTE)]
         cn = "Compare"
         cc.add_series({"name": [cn, 0, c0 + 1],
@@ -738,17 +771,21 @@ def build(out, nplates, nscan, fills=None, nlev=None):
                                         "plus_values": f"=Compare!${col(c0 + 2)}$2:${col(c0 + 2)}${1 + NLEV}",
                                         "minus_values": f"=Compare!${col(c0 + 2)}$2:${col(c0 + 2)}${1 + NLEV}",
                                         "line": {"color": clr}}})
-        cc.add_series({"name": f"fit {j + 1}",
-                       "categories": [cn, 1, c0 + 3, NCURVE, c0 + 3],
-                       "values": [cn, 1, c0 + 4, NCURVE, c0 + 4],
-                       "marker": {"type": "none"}, "smooth": True, "line": {"color": clr, "width": 2.0}})
+        for q_, dash in enumerate((None, "round_dot", "round_dot")):
+            ln = {"color": clr, "width": 2.0}
+            if dash:
+                ln["dash_type"] = dash
+            cc.add_series({"name": f"fit {j + 1}.{q_ + 1}",
+                           "categories": [cn, 1, c0 + 3 + 2 * q_, NCURVE, c0 + 3 + 2 * q_],
+                           "values": [cn, 1, c0 + 4 + 2 * q_, NCURVE, c0 + 4 + 2 * q_],
+                           "marker": {"type": "none"}, "smooth": True, "line": ln})
     cs.write(0, C_PK - 1, "Chart picks:", f_sub)
     cc.set_x_axis({"name": "VLP (ug/mL, log scale)", "log_base": 10, "min": 0.1, "max": 100,
                    "major_gridlines": {"visible": False}})
     cc.set_y_axis({"name": "Shift above free aptamer (mP)", "major_gridlines": {"visible": True}})
     cc.set_title({"name": "All experiments on one scale"})
     cc.set_size({"width": 920, "height": 540})
-    cc.set_legend({"position": "bottom", "delete_series": [2 * i + 1 for i in range(8)]})
+    cc.set_legend({"position": "bottom", "delete_series": [4 * i + o for i in range(8) for o in (1, 2, 3)]})
     cs.insert_chart(rowi + 3, 0, cc)
 
     # ============================================================ Start here
