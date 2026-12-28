@@ -34,7 +34,9 @@ R_CHART = 256
 C_SCAN = 30                    # K scan tables, 10 columns apart
 R_SCAN_H, R_SCAN = 3, 4
 C_CURVE = 74
+C_SAFE = C_CURVE + 3 * NLAB + 1      # chart-safe numeric copy of dots and fit: 5 columns per dataset
 NCURVE = 61
+PARK = 1E-9                    # unused chart points are parked here, off the log axis (min 0.1)
 
 NW = 96
 NGRP = NLAB * (NLEV + 1)       # every dataset x (12 levels + its free aptamer)
@@ -114,7 +116,7 @@ def build(out, nplates, nscan, fills=None):
         ws.set_column("P:P", 21)
         ws.set_column("E:E", 11)
         ws.set_column(C_SCAN - 1, C_SCAN + 10 * NLAB, 11)
-        ws.set_column(C_CURVE, C_CURVE + 3 * NLAB, 11)
+        ws.set_column(C_CURVE, C_SAFE + 5 * NLAB, 11)
         ws.write(0, 0, f"{plates[idx]} — one experiment, calculated step by step", f_title)
         ws.write(1, 0, "Yellow cells are the only ones you type in. Work down the sheet: settings, paste, map, then everything else, including the dataset and VLP lists in the settings, fills itself in.", f_note1)
 
@@ -350,7 +352,7 @@ def build(out, nplates, nscan, fills=None):
         # ---------------- step 8: fit summary
         ws.merge_range(R_K_H - 2, 0, R_K_H - 2, 7, "STEP 8 — K_d (only where there is a titration)", f_band)
         ws.set_row(R_K_H - 2, 20)
-        ws.write(R_K_H - 1, 0, "A K_d needs at least 4 different VLP amounts. The model is one-site binding with ligand depletion, fitted to the individual wells. The window is the mP distance between free and fully bound aptamer.", f_note1)
+        ws.write(R_K_H - 1, 0, "A K_d needs at least 4 different VLP amounts. The model is one-site binding with ligand depletion. The window is the mP distance between free and fully bound aptamer. The trial-and-error working (the K scan) is to the right of the sheet from column AE.", f_note1)
         kh = ["Dataset", "VLP amounts", "Window used (mP)", "K_d (ug/mL)", "95% from", "95% to",
               "Window fitted (mP)", "Baseline (mP)", "SSE", "R squared", "df", "Plateau?",
               "What this fit means"]
@@ -392,6 +394,9 @@ def build(out, nplates, nscan, fills=None):
             ws.set_row(i0, 30)
 
         # ---------------- the K scan, far to the right
+        ws.write(R_SCAN_H - 2, C_SCAN, "K scan = the working behind Step 8. For each of 321 trial K_d values the file works out the best window and "
+                 "baseline and the sum of squared errors (SSE); the smallest SSE is the best fit, and the trials within the F-test limit give the 95% range. "
+                 "One block per dataset slot (1 to 4); unused slots stay empty. Nothing to type.", f_note1)
         for li in range(NLAB):
             c0 = C_SCAN + 10 * li
             g_lo = G0 + li * (NLEV + 1)
@@ -455,28 +460,45 @@ def build(out, nplates, nscan, fills=None):
         # ---------------- step 9: chart
         ws.merge_range(R_CHART - 2, 0, R_CHART - 2, 7, "STEP 9 — THE BINDING CURVE", f_band)
         ws.set_row(R_CHART - 2, 20)
-        ws.write(R_CHART - 1, 0, "Points are the measured shifts with their standard error. Lines are the fitted curves; a dataset with no titration shows points only.", f_note1)
+        ws.write(R_CHART - 1, 0, "Dots = mean of the wells at each VLP amount, bars = SD of those wells, line = best fit. A dataset with no titration shows dots only; unused datasets are not drawn.", f_note1)
+        # Every chart series reads PLAIN NUMBERS. Excel treats a cell that returns "" as text: a text
+        # X range turns into 1, 2, 3 ... and text Y values plot as 0. So a row with nothing to show is
+        # parked at x = 1E-9, which is off the log axis (min 0.1) and is clipped, never drawn.
+        ws.write(R_SCAN_H - 1, C_SAFE, "Chart data — plain numbers behind the Step 9 chart. Nothing to type. Unused rows are parked off the chart at x = 0.000000001.", f_sub)
+        for li in range(NLAB):
+            g_lo = G0 + li * (NLEV + 1)
+            cv = C_CURVE + 3 * li
+            sc = C_SAFE + 5 * li
+            for c, h in enumerate([f"dataset {li + 1}: VLP", "shift", "SD", "fit: VLP", "fit: shift"]):
+                ws.write(R_SCAN_H, sc + c, h, f_h)
+            for k in range(NLEV):
+                e = g_lo + k
+                ok = f"AND(ISNUMBER($S{e}),ISNUMBER($J{e}))"
+                ws.write_formula(R_SCAN + k, sc, f"=IF({ok},$S{e},{PARK})", n3)
+                ws.write_formula(R_SCAN + k, sc + 1, f"=IF({ok},$J{e},0)", n2)
+                ws.write_formula(R_SCAN + k, sc + 2, f"=IF({ok},IF(ISNUMBER($E{e}),$E{e},0),0)", n2)
+            for k in range(NCURVE):
+                cx, cy = f"${col(cv)}{R_SCAN + 1 + k}", f"${col(cv + 1)}{R_SCAN + 1 + k}"
+                ws.write_formula(R_SCAN + k, sc + 3, f"=IF(ISNUMBER({cy}),{cx},{PARK})", n3)
+                ws.write_formula(R_SCAN + k, sc + 4, f"=IF(ISNUMBER({cy}),{cy},0)", n2)
         ch = wb.add_chart({"type": "scatter"})
         for li in range(NLAB):            # legend names: blank, not "Column I", when a slot is unused
             ws.write_formula(R_CHART - 1, 25 + li,
                              f'=IF($G${R_SET + 2 + li}="",REPT(" ",{li + 1}),$G${R_SET + 2 + li})', f_note1)
         for li in range(NLAB):
-            g_lo = G0 + li * (NLEV + 1)
-            g_hi = g_lo + NLEV - 1
-            cv = C_CURVE + 3 * li
+            sc = C_SAFE + 5 * li
+            sd = f"={P}!${col(sc + 2)}${R_SCAN + 1}:${col(sc + 2)}${R_SCAN + NLEV}"
             ch.add_series({"name": [plates[idx], R_CHART - 1, 25 + li],
-                           "categories": [plates[idx], g_lo - 1, 1, g_hi - 1, 1],
-                           "values": [plates[idx], g_lo - 1, 9, g_hi - 1, 9],
-                           "marker": {"type": "circle", "size": 7,
-                                      "fill": {"color": PALETTE[li]}, "border": {"color": PALETTE[li]}},
+                           "categories": [plates[idx], R_SCAN, sc, R_SCAN + NLEV - 1, sc],
+                           "values": [plates[idx], R_SCAN, sc + 1, R_SCAN + NLEV - 1, sc + 1],
+                           "marker": {"type": "circle", "size": 8,
+                                      "fill": {"color": PALETTE[li]}, "border": {"color": "#FFFFFF", "width": 1}},
                            "line": {"none": True},
-                           "y_error_bars": {"type": "custom",
-                                            "plus_values": f"={P}!$K${g_lo}:$K${g_hi}",
-                                            "minus_values": f"={P}!$K${g_lo}:$K${g_hi}",
-                                            "line": {"color": PALETTE[li]}}})
+                           "y_error_bars": {"type": "custom", "plus_values": sd, "minus_values": sd,
+                                            "line": {"color": PALETTE[li], "width": 1.25}}})
             ch.add_series({"name": f"fit {li + 1}",
-                           "categories": [plates[idx], R_SCAN, cv, R_SCAN + NCURVE - 1, cv],
-                           "values": [plates[idx], R_SCAN, cv + 1, R_SCAN + NCURVE - 1, cv + 1],
+                           "categories": [plates[idx], R_SCAN, sc + 3, R_SCAN + NCURVE - 1, sc + 3],
+                           "values": [plates[idx], R_SCAN, sc + 4, R_SCAN + NCURVE - 1, sc + 4],
                            "marker": {"type": "none"}, "smooth": True,
                            "line": {"color": PALETTE[li], "width": 2.0}})
         ch.set_x_axis({"name": "VLP (ug/mL, log scale)", "log_base": 10, "min": 0.1, "max": 100,
@@ -605,7 +627,7 @@ def build(out, nplates, nscan, fills=None):
         for k in range(NLEV):
             r = 1 + s_i * NLEV + k
             cs.write_formula(r, C_GN, nm, f_note1)
-            for cc_, src in ((1, "B"), (2, "J"), (3, "K")):
+            for cc_, src in ((1, "B"), (2, "J"), (3, "E")):
                 cs.write_formula(r, C_GN + cc_, f"={Q}!${src}${g_lo + k}", n2)
 
     RSN = f"${col(C_SN)}$2:${col(C_SN)}${1 + NSLOT}"
@@ -622,19 +644,24 @@ def build(out, nplates, nscan, fills=None):
         cs.write_formula(0, c0, f'=IFERROR(INDEX({RSN},MATCH({j + 1},{RCNT},0)),"")', f_in)
         cs.write_formula(0, c0 + 1, f'=IF({pk}="",REPT(" ",{j + 1}),{pk})', f_note1)
         mrow, mcol = f"MATCH({pk},{RGN},0)", f"MATCH({pk},{RSN},0)"
+        # plain numbers only: a row with nothing to show is parked off the chart (see Step 9)
         for k in range(NLEV):
-            for o in (1, 2, 3):
-                cs.write_formula(1 + k, c0 + o - 1,
-                                 f'=IFERROR(INDEX({GV(o)},{mrow}+{k}),"")', n2)
+            vx, vy, vs = (f"INDEX({GV(o)},{mrow}+{k})" for o in (1, 2, 3))
+            ok = f"AND(ISNUMBER({vx}),ISNUMBER({vy}))"
+            cs.write_formula(1 + k, c0, f"=IFERROR(IF({ok},{vx},{PARK}),{PARK})", n3)
+            cs.write_formula(1 + k, c0 + 1, f"=IFERROR(IF({ok},{vy},0),0)", n2)
+            cs.write_formula(1 + k, c0 + 2, f"=IFERROR(IF({ok},IF(ISNUMBER({vs}),{vs},0),0),0)", n2)
         for k in range(NCURVE):
-            cs.write_formula(1 + k, c0 + 3, f'=IFERROR(INDEX({RCX},{k + 1},{mcol}),"")', n2)
-            cs.write_formula(1 + k, c0 + 4, f'=IFERROR(INDEX({RCY},{k + 1},{mcol}),"")', n2)
+            fx, fy = f"INDEX({RCX},{k + 1},{mcol})", f"INDEX({RCY},{k + 1},{mcol})"
+            ok = f"AND(ISNUMBER({fx}),ISNUMBER({fy}))"
+            cs.write_formula(1 + k, c0 + 3, f"=IFERROR(IF({ok},{fx},{PARK}),{PARK})", n3)
+            cs.write_formula(1 + k, c0 + 4, f"=IFERROR(IF({ok},{fy},0),0)", n2)
         clr = PALETTE[j % len(PALETTE)]
         cn = "Compare"
         cc.add_series({"name": [cn, 0, c0 + 1],
                        "categories": [cn, 1, c0, NLEV, c0],
                        "values": [cn, 1, c0 + 1, NLEV, c0 + 1],
-                       "marker": {"type": "circle", "size": 7, "fill": {"color": clr}, "border": {"color": clr}},
+                       "marker": {"type": "circle", "size": 8, "fill": {"color": clr}, "border": {"color": "#FFFFFF", "width": 1}},
                        "line": {"none": True},
                        "y_error_bars": {"type": "custom",
                                         "plus_values": f"=Compare!${col(c0 + 2)}$2:${col(c0 + 2)}${1 + NLEV}",
@@ -729,6 +756,8 @@ def build(out, nplates, nscan, fills=None):
         ("p", "The chance of a shift this big if there were no binding at all. Below 0.05 is the usual line.", "Step 7"),
         ("Detection floor", "Twice the median replicate SD of the plate. A shift below it is not called real even when p is small, because the plate cannot resolve it.", "Step 7"),
         ("Verdict", "no binding detected = the shift could be chance (p 0.05 or more) or is smaller than the detection floor. weak = real but under 10 % bound. binds = real and 10 % bound or more.", "Step 7"),
+        ("K scan", "The working behind K_d. The file tries 321 trial K_d values; for each it finds the best window and baseline and adds up the squared gaps between the dots and the curve (SSE). The smallest SSE is the best fit; trials within the F-test limit give the 95% range. One block per dataset, from column AE on each plate sheet. Nothing to type.", "Step 8"),
+        ("SSE", "Sum of squared errors: how far the dots sit from a trial curve, squared and added up. Smaller is a better fit.", "Step 8"),
         ("Window", "The mP distance between free aptamer and fully bound aptamer. % bound = shift divided by the window.", "Steps 7, 8"),
         ("Plateau", "The curve flattening at high VLP. Without it the window can only be assumed, and K_d becomes an estimate.", "Step 8"),
         ("K_d", "The VLP amount at which half the aptamer is bound. Smaller means tighter. It is an apparent value here, because a VLP carries many sites.", "Step 8"),
