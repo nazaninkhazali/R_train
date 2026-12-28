@@ -419,7 +419,7 @@ def build(out, nplates, nscan, fills=None, nlev=None):
                                      f'IF(OR($E{e}<=MIN({SC1})/NMPERUG_{idx}*1.05,$F{e}>=MAX({SC1})/NMPERUG_{idx}/1.05),'
                                      f'"The 95% range runs off the end of the scan, so these data do not pin K_d down.",'
                                      f'IF($L{e}="measured","The curve reaches a plateau, so the window is measured and K_d can be quoted.",'
-                                     f'"No plateau, so the window was assumed and K_d leans on it — quote it as an estimate."))))', f_wrapb)
+                                     f'"No plateau, so window and K_d trade off against each other: quote K_d as an estimate. % bound uses the assumed window."))))', f_wrapb)
             ws.set_row(i0, 30)
 
         # ---------------- the K scan, far to the right
@@ -658,7 +658,11 @@ def build(out, nplates, nscan, fills=None, nlev=None):
             k_e = R_K + 1 + li
             cs.write_formula(rowi, 0, f'=IF({P}!$G${R_SET + 2 + li}="","",{P}!$G${R_SET + 2 + li})', F(border=1))
             cs.write_formula(rowi, 1, f'=IF($A{e}="","",{P}!$C${R_SET + 1})', F(border=1))
-            for c, src, fmt in ((2, "D", n2), (3, "E", n2), (4, "F", n2), (5, "C", n1), (6, "B", n0)):
+            # K_d is shown only where the curve has a plateau, as on Start here; without one the number is
+            # just wherever the fit happened to stop (often the edge of the scan) and gets misquoted
+            cs.write_formula(rowi, 2, f'=IF($A{e}="","",IF({P}!$L${k_e}="measured",{P}!$D${k_e},'
+                                      f'IF(N({P}!$B${k_e})>=4,"not pinned down","")))', n2)
+            for c, src, fmt in ((3, "E", n2), (4, "F", n2), (5, "C", n1), (6, "B", n0)):
                 cs.write_formula(rowi, c, f'=IF($A{e}="","",{P}!${src}${k_e})', fmt)
             look = f'MATCH(CMPVLP,{P}!$B${g_lo}:$B${g_hi},0)'
             for c, src, fmt in ((7, "J", n1), (8, "O", pct0), (9, "P", F(border=1))):
