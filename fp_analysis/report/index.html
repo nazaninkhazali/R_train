@@ -163,7 +163,7 @@ footer p{margin:0 0 8px}
 <div class="summary">
   <h2>What the data show</h2>
   <ol>
-    <li><strong>A clear binding hierarchy.</strong> All seven constructs were titrated at 20 nM aptamer across 0.2–70 µg/mL VLP. At the top of that range Buf-2 binds <span class="num-i">84 %</span> of the aptamer, SMV25 full length <span class="num-i">49 %</span> and M6-2 full length <span class="num-i">22 %</span>; the remaining four stay at or below <span class="num-i">9 %</span> and three of them never leave the noise.</li>
+    <li><strong>A clear binding hierarchy.</strong> All seven constructs were titrated at 20 nM aptamer across 0.2–70 µg/mL VLP. At the top of that range Buf-2 binds <span class="num-i">86 %</span> of the aptamer, SMV25 full length <span class="num-i">51 %</span> and M6-2 full length <span class="num-i">22 %</span>; the remaining four stay at or below <span class="num-i">9 %</span> and three of them never leave the noise.</li>
     <li><strong>The 20 nM aptamer concentration was chosen from a measurement, not a convention.</strong> Two aptamers were run at both 5 and 20 nM: the shift is unchanged, the precision improves <span class="num-i">2–4 ×</span>. At 5 nM, four of the seven constructs would have returned a false negative.</li>
     <li><strong>The constant regions matter.</strong> Both full-length aptamers bind several times better than their variable regions alone (SMV25 <span class="num-i">+110</span> vs <span class="num-i">+19 mP</span>; M6-2 <span class="num-i">+48</span> vs <span class="num-i">+11 mP</span>).</li>
     <li><strong>Buf-2 does not behave as a 1:1 ligand.</strong> Its apparent affinity weakens about tenfold when the aptamer is raised from 5 to 20 nM, and only the 5 nM curve reaches a plateau. Its K<sub>d</sub> of <span class="num-i">2.8 µg/mL</span> is therefore measured at 5 nM; the 20 nM value is used only for ranking.</li>
@@ -182,14 +182,14 @@ footer p{margin:0 0 8px}
 
   <p>Polarization is calculated from the two emission channels, with the instrument's G factor correcting their different sensitivity:</p>
   <div class="eq">mP = 1000 &times; (G&middot;I<sub>∥</sub> &minus; I<sub>⊥</sub>) / (G&middot;I<sub>∥</sub> + I<sub>⊥</sub>)</div>
-  <p>Every plate in this report was processed by the same rules: blanks subtracted per channel on raw counts, not on mP; the blank taken from VLP-only wells at the matching VLP concentration; one common G of <span class="num-i">1.052</span>, measured from a dedicated 24-well calibration; and a well excluded when its total intensity sits more than 25 % from its replicate median.</p>
+  <p>Every plate in this report was processed by the same rules: blanks subtracted per channel on raw counts, not on mP; the blank taken from VLP-only wells at the matching VLP concentration, and from the aptamer-buffer wells for the aptamer-alone wells, which contain no VLP; one common G of <span class="num-i">1.052</span>, measured from a dedicated 24-well calibration; and a well excluded when its total intensity sits more than 25 % from its replicate median.</p>
 
   <h3>Why the reported quantity is the shift, not the mP</h3>
   <p>Absolute mP depends on the G factor and on each aptamer's own label environment, so two aptamers cannot be compared by their mP directly. Each is therefore measured against <em>its own</em> free-aptamer wells on <em>the same plate</em>, and the reported quantity is the shift above that baseline. The shift is insensitive to G: changing G from 1.03 to 1.10 moves absolute mP by about 30 mP and the shift by less than 1 mP.</p>
 
   <div class="note">
     <span class="label">Converting mP to % bound</span>
-    <p>The shift becomes a percentage once the full free-to-bound window is known. Buf-2 plateaued at <span class="num-i">+186 mP</span> in the 5 nM titration and independently reached <span class="num-i">+187 mP</span> at 70 µg/mL at 20 nM. The window of <span class="num-i">223 mP</span> used throughout is therefore anchored by measurement rather than assumed outright, though it is Buf-2's window applied to every aptamer.</p>
+    <p>The shift becomes a percentage once the full free-to-bound window is known. Buf-2's 5 nM titration flattens at <span class="num-i">+180 mP</span> by 14 µg/mL, and the one-site fit to it places the full free-to-bound window at <span class="num-i">217 mP</span>; independently, Buf-2 reaches <span class="num-i">+187 mP</span> at 70 µg/mL at 20 nM. The window of <span class="num-i">217 mP</span> used throughout is therefore anchored by measurement rather than assumed outright, though it is Buf-2's window applied to every aptamer.</p>
   </div>
 </section>
 
@@ -227,20 +227,20 @@ footer p{margin:0 0 8px}
       <tr class="hi"><td>SMV25 full length</td><td class="v">5 of 13</td><td class="v">2</td><td><span class="tag">top two points only</span></td></tr>
       <tr class="hi"><td>M6-2 full length</td><td class="v">3 of 13</td><td class="v">1</td><td><span class="tag no">lost</span></td></tr>
       <tr><td>SMV25 variable region</td><td class="v">2 of 13</td><td class="v">0</td><td><span class="tag no">lost</span></td></tr>
-      <tr><td>M6-2 variable region</td><td class="v">8 of 13</td><td class="v">0</td><td><span class="tag no">lost</span></td></tr>
+      <tr><td>M6-2 variable region</td><td class="v">9 of 13</td><td class="v">0</td><td><span class="tag no">lost</span></td></tr>
       <tr><td>AP4-11</td><td class="v">1 of 13</td><td class="v">0</td><td><span class="tag no">lost</span></td></tr>
       <tr><td>AP17-4</td><td class="v">1 of 13</td><td class="v">0</td><td><span class="tag no">lost</span></td></tr>
     </tbody>
   </table>
   </div>
-  <p class="tcap">Table 1. Points of each measured 20 nM titration clearing a 7 mP floor (20 nM) and a 30 mP floor (5 nM). M6-2 variable region clears the universal floor at eight points but is still given no fitted curve, because its own plate is noisier than average and its series is not monotonic — see Table 4.</p>
+  <p class="tcap">Table 1. Points of each measured 20 nM titration clearing a 7 mP floor (20 nM) and a 30 mP floor (5 nM). M6-2 variable region clears the universal floor at nine points but is still given no fitted curve, because its own plate is noisier than average and its series is not monotonic — see Table 4.</p>
 
   <figure>
     <div class="plate"><img src="fig/03-conc-cost.png" alt="SMV25 full length binding series with two horizontal detection floors drawn across it, showing five points above the 20 nanomolar floor and only two above the 5 nanomolar floor."></div>
     <figcaption><b>Fig 3</b> SMV25 full length against both detection floors. At 20 nM the rise from 5.5 to 70 µg/mL resolves and a curve can be fitted. At 5 nM only the top two points clear the floor, leaving a shift at the extreme of the range and no shape to fit.</figcaption>
   </figure>
 
-  <p>SMV25 full length is the decisive case. At 20 nM its rise is resolved across five points and yields a K<sub>d</sub> of 89 µg/mL and a defensible rank. At 5 nM only <span class="num-i">+48</span> and <span class="num-i">+110 mP</span> survive, both at the top of the range; the points that give the curve its shape — <span class="num-i">+9</span>, <span class="num-i">+20</span>, <span class="num-i">+23 mP</span> — fall under the floor. The same arithmetic removes M6-2 full length entirely, a construct that genuinely binds 22 % of the aptamer at 70 µg/mL.</p>
+  <p>SMV25 full length is the decisive case. At 20 nM its rise is resolved across five points and yields a K<sub>d</sub> of 86 µg/mL and a defensible rank. At 5 nM only <span class="num-i">+50</span> and <span class="num-i">+110 mP</span> survive, both at the top of the range; the points that give the curve its shape — <span class="num-i">+9</span>, <span class="num-i">+19</span>, <span class="num-i">+21 mP</span> — fall under the floor. The same arithmetic removes M6-2 full length entirely, a construct that genuinely binds 22 % of the aptamer at 70 µg/mL.</p>
 
   <div class="note">
     <span class="label">The rule this sets</span>
@@ -263,8 +263,8 @@ footer p{margin:0 0 8px}
   <table>
     <thead><tr><th>Construct</th><th>Free (mP)</th><th>+ VLP (mP)</th><th>Shift (mP)</th><th>% bound</th><th>p</th><th>Verdict</th></tr></thead>
     <tbody>
-      <tr class="hi"><td>Buf-2</td><td class="v">49.4</td><td class="v">236.0</td><td class="v">+186.6 ± 6.7</td><td class="v">84</td><td class="v">&lt;0.001</td><td><span class="tag yes">binds</span></td></tr>
-      <tr class="hi"><td>SMV25 full length</td><td class="v">73.8</td><td class="v">184.2</td><td class="v">+110.4 ± 8.2</td><td class="v">49</td><td class="v">0.003</td><td><span class="tag yes">binds</span></td></tr>
+      <tr class="hi"><td>Buf-2</td><td class="v">49.4</td><td class="v">236.0</td><td class="v">+186.6 ± 6.7</td><td class="v">86</td><td class="v">&lt;0.001</td><td><span class="tag yes">binds</span></td></tr>
+      <tr class="hi"><td>SMV25 full length</td><td class="v">73.8</td><td class="v">184.2</td><td class="v">+110.4 ± 8.2</td><td class="v">51</td><td class="v">0.003</td><td><span class="tag yes">binds</span></td></tr>
       <tr class="hi"><td>M6-2 full length</td><td class="v">70.0</td><td class="v">118.0</td><td class="v">+48.0 ± 3.2</td><td class="v">22</td><td class="v">&lt;0.001</td><td><span class="tag yes">binds</span></td></tr>
       <tr><td>SMV25 variable region</td><td class="v">53.7</td><td class="v">73.1</td><td class="v">+19.4 ± 3.3</td><td class="v">9</td><td class="v">0.005</td><td><span class="tag">marginal</span></td></tr>
       <tr><td>AP4-11</td><td class="v">48.4</td><td class="v">61.1</td><td class="v">+12.7 ± 2.6</td><td class="v">6</td><td class="v">0.037</td><td><span class="tag">marginal</span></td></tr>
@@ -273,7 +273,7 @@ footer p{margin:0 0 8px}
     </tbody>
   </table>
   </div>
-  <p class="tcap">Table 2. All constructs at 20 nM aptamer and 70 µg/mL VLP (18 December). Percentages use the 223 mP window.</p>
+  <p class="tcap">Table 2. All constructs at 20 nM aptamer and 70 µg/mL VLP (18 December). Percentages use the 217 mP window.</p>
 
   <p>Buf-2 is the only construct that approaches saturation within a workable VLP range. SMV25 full length is roughly half bound at the highest VLP tested, and M6-2 full length roughly a fifth. The three lowest constructs produce shifts of the same size as the plate-to-plate scatter of the free aptamer itself, which is where this assay stops being able to distinguish weak binding from none.</p>
 </section>
@@ -291,13 +291,13 @@ footer p{margin:0 0 8px}
   <table>
     <thead><tr><th>Construct</th><th>1.7</th><th>5.5</th><th>14</th><th>28</th><th>56</th><th>70 µg/mL</th></tr></thead>
     <tbody>
-      <tr class="hi"><td>Buf-2</td><td class="v">+19</td><td class="v">+38</td><td class="v">+81</td><td class="v">+127</td><td class="v">+169</td><td class="v">+187</td></tr>
-      <tr class="hi"><td>SMV25 full length</td><td class="v">0</td><td class="v">+9</td><td class="v">+23</td><td class="v">+48</td><td class="v">—</td><td class="v">+110</td></tr>
-      <tr class="hi"><td>M6-2 full length</td><td class="v">−3</td><td class="v">+5</td><td class="v">+17</td><td class="v">+27</td><td class="v">—</td><td class="v">+48</td></tr>
-      <tr><td>SMV25 variable region</td><td class="v">−3</td><td class="v">+2</td><td class="v">+2</td><td class="v">+10</td><td class="v">—</td><td class="v">+19</td></tr>
-      <tr><td>M6-2 variable region</td><td class="v">+2</td><td class="v">+13</td><td class="v">+18</td><td class="v">+17</td><td class="v">—</td><td class="v">+11</td></tr>
-      <tr><td>AP4-11</td><td class="v">+4</td><td class="v">+2</td><td class="v">+5</td><td class="v">+5</td><td class="v">—</td><td class="v">+13</td></tr>
-      <tr><td>AP17-4</td><td class="v">+1</td><td class="v">−2</td><td class="v">+2</td><td class="v">+2</td><td class="v">—</td><td class="v">+8</td></tr>
+      <tr class="hi"><td>Buf-2</td><td class="v">+18</td><td class="v">+37</td><td class="v">+81</td><td class="v">+129</td><td class="v">+169</td><td class="v">+187</td></tr>
+      <tr class="hi"><td>SMV25 full length</td><td class="v">0</td><td class="v">+9</td><td class="v">+21</td><td class="v">+50</td><td class="v">—</td><td class="v">+110</td></tr>
+      <tr class="hi"><td>M6-2 full length</td><td class="v">−4</td><td class="v">+5</td><td class="v">+18</td><td class="v">+26</td><td class="v">—</td><td class="v">+48</td></tr>
+      <tr><td>SMV25 variable region</td><td class="v">−2</td><td class="v">+2</td><td class="v">+3</td><td class="v">+9</td><td class="v">—</td><td class="v">+19</td></tr>
+      <tr><td>M6-2 variable region</td><td class="v">+6</td><td class="v">+13</td><td class="v">+19</td><td class="v">+17</td><td class="v">—</td><td class="v">+11</td></tr>
+      <tr><td>AP4-11</td><td class="v">+3</td><td class="v">+2</td><td class="v">+5</td><td class="v">+3</td><td class="v">—</td><td class="v">+13</td></tr>
+      <tr><td>AP17-4</td><td class="v">+1</td><td class="v">−3</td><td class="v">+1</td><td class="v">−3</td><td class="v">—</td><td class="v">+8</td></tr>
     </tbody>
   </table>
   </div>
@@ -310,24 +310,24 @@ footer p{margin:0 0 8px}
   <table>
     <thead><tr><th>Construct</th><th>K<sub>d</sub> (µg/mL)</th><th>95 % CI</th><th>Window</th><th>R²</th><th>Curve</th></tr></thead>
     <tbody>
-      <tr class="hi"><td>Buf-2</td><td class="v">34</td><td class="v">26 – 42</td><td class="v">276 fitted</td><td class="v">0.992</td><td><span class="tag yes">measured</span></td></tr>
-      <tr class="hi"><td>SMV25 full length</td><td class="v">89</td><td class="v">73 – 105</td><td class="v">223 fixed</td><td class="v">0.950</td><td><span class="tag yes">measured</span></td></tr>
-      <tr class="hi"><td>M6-2 full length</td><td class="v">240</td><td class="v">204 – 276</td><td class="v">223 fixed</td><td class="v">0.945</td><td><span class="tag">extrapolated</span></td></tr>
-      <tr><td>SMV25 variable region</td><td class="v">732</td><td class="v">574 – 890</td><td class="v">223 fixed</td><td class="v">0.861</td><td><span class="tag">extrapolated</span></td></tr>
-      <tr><td>AP4-11</td><td class="v">1141</td><td class="v">812 – 1471</td><td class="v">223 fixed</td><td class="v">0.754</td><td><span class="tag">extrapolated</span></td></tr>
-      <tr><td>M6-2 variable region</td><td class="v">—</td><td class="v">—</td><td class="v">—</td><td class="v">−2.20</td><td><span class="tag no">none</span></td></tr>
-      <tr><td>AP17-4</td><td class="v">—</td><td class="v">—</td><td class="v">—</td><td class="v">+0.27</td><td><span class="tag no">none</span></td></tr>
+      <tr class="hi"><td>Buf-2</td><td class="v">34</td><td class="v">27 – 45</td><td class="v">276 fitted</td><td class="v">0.992</td><td><span class="tag yes">measured</span></td></tr>
+      <tr class="hi"><td>SMV25 full length</td><td class="v">86</td><td class="v">70 – 107</td><td class="v">217 fixed</td><td class="v">0.944</td><td><span class="tag yes">measured</span></td></tr>
+      <tr class="hi"><td>M6-2 full length</td><td class="v">230</td><td class="v">193 – 281</td><td class="v">217 fixed</td><td class="v">0.932</td><td><span class="tag">extrapolated</span></td></tr>
+      <tr><td>SMV25 variable region</td><td class="v">724</td><td class="v">583 – 944</td><td class="v">217 fixed</td><td class="v">0.860</td><td><span class="tag">extrapolated</span></td></tr>
+      <tr><td>AP4-11</td><td class="v">1140</td><td class="v">845 – 1726</td><td class="v">217 fixed</td><td class="v">0.720</td><td><span class="tag">extrapolated</span></td></tr>
+      <tr><td>M6-2 variable region</td><td class="v">—</td><td class="v">—</td><td class="v">—</td><td class="v">−2.24</td><td><span class="tag no">none</span></td></tr>
+      <tr><td>AP17-4</td><td class="v">—</td><td class="v">—</td><td class="v">—</td><td class="v">−0.01</td><td><span class="tag no">none</span></td></tr>
     </tbody>
   </table>
   </div>
-  <p class="tcap">Table 4. One-site fits to the 20 nM series. Only Buf-2 reaches a plateau, so only its window is fitted; every other window is held at Buf-2's 223 mP.</p>
+  <p class="tcap">Table 4. One-site fits to the 20 nM series. Only Buf-2 reaches a plateau, so only its window is fitted; every other window is held at Buf-2's 217 mP.</p>
 
-  <p><strong>M6-2 variable region and AP17-4 are given no curve at all.</strong> A one-site model scores R² = −2.20 on M6-2 variable, meaning it fits worse than a flat line through the mean: that construct's 70 µg/mL point falls <em>below</em> its 14 and 28 µg/mL points, a shape no binding curve produces. AP17-4 shows no shift significantly above its free aptamer at any VLP amount, its 70 µg/mL point included, and its fitted K<sub>d</sub> spans 79–4245 µg/mL. Drawing a curve through either would assert binding the data do not contain.</p>
+  <p><strong>M6-2 variable region and AP17-4 are given no curve at all.</strong> A one-site model scores R² = −2.24 on M6-2 variable, meaning it fits worse than a flat line through the mean: that construct's 70 µg/mL point falls <em>below</em> its 14 and 28 µg/mL points, a shape no binding curve produces. AP17-4 shows no shift significantly above its free aptamer at any VLP amount, its 70 µg/mL point included, and a one-site fit scores R² = −0.01 there — again no better than a flat line. Drawing a curve through either would assert binding the data do not contain.</p>
 
   <h3>The two high-VLP plates</h3>
   <figure>
     <div class="plate"><img src="fig/04-ap-buf2-70.png" alt="Bar chart comparing aptamer alone and aptamer with VLP for AP4-11, AP17-4 and Buf-2 at 56 and 70 micrograms per millilitre."></div>
-    <figcaption><b>Fig 6</b> AP4-11, AP17-4 and Buf-2. Buf-2 reaches 76 % bound at 56 µg/mL and 84 % at 70 µg/mL; the two AP aptamers barely move.</figcaption>
+    <figcaption><b>Fig 6</b> AP4-11, AP17-4 and Buf-2. Buf-2 reaches 78 % bound at 56 µg/mL and 86 % at 70 µg/mL; the two AP aptamers barely move.</figcaption>
   </figure>
 
   <figure>
@@ -377,13 +377,13 @@ footer p{margin:0 0 8px}
   <table>
     <thead><tr><th></th><th>5 nM (16 Nov)</th><th>20 nM (16 Dec)</th></tr></thead>
     <tbody>
-      <tr><td>Shift at 5.5 µg/mL</td><td class="v">+163 mP</td><td class="v">+38 mP</td></tr>
-      <tr><td>Shift at 14 µg/mL</td><td class="v">+186 mP</td><td class="v">+81 mP</td></tr>
-      <tr><td>Shift at 28 µg/mL</td><td class="v">+189 mP</td><td class="v">+127 mP</td></tr>
+      <tr><td>Shift at 5.5 µg/mL</td><td class="v">+167 mP</td><td class="v">+37 mP</td></tr>
+      <tr><td>Shift at 14 µg/mL</td><td class="v">+180 mP</td><td class="v">+81 mP</td></tr>
+      <tr><td>Shift at 28 µg/mL</td><td class="v">+178 mP</td><td class="v">+129 mP</td></tr>
       <tr><td>Shift at 70 µg/mL</td><td class="v">—</td><td class="v">+187 mP</td></tr>
       <tr class="hi"><td>Curve shape</td><td class="v">flat from 14 µg/mL</td><td class="v">still rising at 70</td></tr>
       <tr class="hi"><td>Apparent K<sub>d</sub></td><td class="v">2.8 µg/mL</td><td class="v">34 µg/mL</td></tr>
-      <tr><td>95 % interval</td><td class="v">1.9 – 4.1</td><td class="v">26 – 42</td></tr>
+      <tr><td>95 % interval</td><td class="v">1.8 – 4.4</td><td class="v">27 – 45</td></tr>
     </tbody>
   </table>
   </div>
@@ -394,7 +394,7 @@ footer p{margin:0 0 8px}
 
   <p>This agrees with standard practice for the format. In fluorescence polarization the labelled ligand must sit well below the K<sub>d</sub> for the fitted value to approximate the true one, otherwise the ligand itself depletes the available sites and the fitted number inflates. That inflation is exactly what the two plates show, and in the direction the theory predicts.</p>
 
-  <p>The reported value is therefore <strong>K<sub>d</sub> = 2.8 µg/mL (1.9 – 4.1), from the 5 nM curve</strong>. The 34 µg/mL figure is reported as the apparent K<sub>d</sub> under panel conditions and used only to rank Buf-2 alongside the other constructs in Table 4.</p>
+  <p>The reported value is therefore <strong>K<sub>d</sub> = 2.8 µg/mL (1.8 – 4.4), from the 5 nM curve</strong>. The 34 µg/mL figure is reported as the apparent K<sub>d</sub> under panel conditions and used only to rank Buf-2 alongside the other constructs in Table 4.</p>
 
   <h3>Why only Buf-2 gets this treatment</h3>
   <p>The rule from section 2 — use the lowest concentration at which the aptamer's own shift clears the noise — selects 5 nM for Buf-2 and 20 nM for everything else, and the data confirm both halves. AP4-11 and AP17-4 give the same shift at both concentrations (Fig 2), so for them the choice is purely photometric. Buf-2 does not, so for Buf-2 it is thermodynamic as well. Two regimes, each identified by measurement.</p>
@@ -433,7 +433,7 @@ footer p{margin:0 0 8px}
 
   <p>Two features stand out. First, Beier's free polarization is unusually high at 95–131 mP, against 42–75 mP for every other construct of similar length. Something restricts the label. Folding the sequence with DNA parameters places a hairpin closing at positions 3–4, leaving roughly two nucleotides of flexible tether at the 5′ FAM, where Buf-2's G-quadruplex core begins at position 7 and leaves a six-nucleotide tail. A restricted label raises the baseline and compresses the window available for a binding signal.</p>
 
-  <p>Second, this single-VLP test is underpowered. At 5.5 µg/mL even Buf-2 shifts only +38 mP at 20 nM, so a weak binder would not be detectable here regardless of pH. Beier has not yet been run at 70 µg/mL, and that measurement is the one needed before the negative result can be stated firmly.</p>
+  <p>Second, this single-VLP test is underpowered. At 5.5 µg/mL even Buf-2 shifts only +37 mP at 20 nM, so a weak binder would not be detectable here regardless of pH. Beier has not yet been run at 70 µg/mL, and that measurement is the one needed before the negative result can be stated firmly.</p>
 
   <p>The most likely reading remains format dependence. Reported affinities for these aptamers come from surface-based assays, where immobilized target or captured aptamer permits avidity effects that solution-phase FP deliberately excludes. An aptamer that performs well on a plate surface need not bind a freely diffusing particle.</p>
 </section>
@@ -468,7 +468,7 @@ footer p{margin:0 0 8px}
   <h2><span class="num">09</span>Limitations</h2>
   <ul>
     <li><strong>No plateau except for Buf-2.</strong> Reaching the others' plateaus would require VLP concentrations several times higher than 70 µg/mL, which is why their windows are borrowed rather than measured.</li>
-    <li><strong>Percentages carry Buf-2's window.</strong> The 223 mP free-to-bound window is measured for Buf-2 and assumed for the others. A construct whose label environment differs will have a different window, and its % bound will be wrong in proportion.</li>
+    <li><strong>Percentages carry Buf-2's window.</strong> The 217 mP free-to-bound window is measured for Buf-2 and assumed for the others. A construct whose label environment differs will have a different window, and its % bound will be wrong in proportion.</li>
     <li><strong>The Buf-2 concentration dependence is unexplained.</strong> Limited binding sites and a change between experiment days both remain open.</li>
     <li><strong>Beier is missing from the one-condition comparison</strong> and has only been tested at 5.5 µg/mL, where the assay is underpowered.</li>
     <li><strong>Five of the seven K<sub>d</sub> values lie beyond the measured range.</strong> Only Buf-2 and SMV25 full length have a fitted K<sub>d</sub> within reach of the data; the rest extrapolate from a curve that never leaves its early rise.</li>

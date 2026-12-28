@@ -5,7 +5,7 @@ All seven measurements come from the two complementary plates of 18 Dec, analyse
 with the same pipeline (G 1.052, each aptamer blanked with its own VLP-only wells
 and compared with the same aptamer alone in the same buffer).
 Bar = shift above the aptamer's own free value; the right axis is the same number
-read as % of aptamer bound, which needs the assumed window (223 mP).
+read as % of aptamer bound, which needs the assumed window (217 mP).
 Run from fp_analysis/:  python3 make_story_figure.py
 """
 import csv
@@ -13,7 +13,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-W = 223.12                                      # assumed window (mP), Buf-2 16 Nov
+W = 217.2                                       # assumed window (mP), Buf-2 16 Nov with matched blanks
 BLUE, GREY, INK, MUTED, GRID = "#257de0", "#9aa3b2", "#191919", "#666666", "#e3e3e3"
 
 rows = []
@@ -55,7 +55,7 @@ ax.set_title("Every aptamer under one condition: 20 nM aptamer, 70 µg/mL GII.4 
 fig.text(0.012, 0.015,
          "Mean ± SE of 3 wells; blue = shift significant (Welch t-test vs the same aptamer alone), grey = not significant. "
          "* p<0.05, ** p<0.01, *** p<0.001.\nThe percentage is the fraction of aptamer bound, assuming the full "
-         "free-to-bound window of 223 mP measured for Buf-2. Beier was not included in this experiment.",
+         "free-to-bound window of 217 mP measured for Buf-2. Beier was not included in this experiment.",
          fontsize=7.8, color=MUTED, va="bottom")
 fig.subplots_adjust(left=0.22, right=0.97, top=0.88, bottom=0.21)
 fig.savefig("results/comparison/Story_all_aptamers_70ugmL.png")

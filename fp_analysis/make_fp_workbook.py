@@ -127,7 +127,7 @@ def build(out, nplates, nscan, fills=None):
                 ("Gain", "", f_in, "For your record. Plates read at different gains still compare as shifts."),
                 ("Aptamer in the well (nM)", 20.0, f_innum, "FAM concentration, not DNA. Used by the depletion-aware fit."),
                 ("nM VP1 per ug/mL VLP", 17.14, f_innum, "1 ug/mL = 17.14 nM VP1 (VP1 about 58.3 kDa)."),
-                ("Window if it cannot be fitted (mP)", 223.0, f_innum, "Used for % bound when the curve has no plateau. 223 mP is Buf-2's measured window."),
+                ("Window if it cannot be fitted (mP)", 217.2, f_innum, "Used for % bound when the curve has no plateau. 217 mP is Buf-2's window, fitted on the 16 Nov plate with matched blanks."),
                 ("Baseline: 1 = fitted, 2 = free aptamer", 1, f_inctr, "1 = let the curve find its own starting level (the model the report uses). 2 = force it to start at the measured free aptamer."),
                 ("Free-aptamer blank: 1 = VLP wells, 2 = aptamer buffer", 2, f_inctr,
                  "Which background comes off the aptamer-alone wells. 2 (the default) = the aptamer-buffer wells (role AB), which hold the same buffer and no VLP, so it matches those wells the way the VLP blank matches the titration wells. 1 = the same pooled VLP blank as the titration wells, which is what the earlier R analysis used; it leaves a false shift of about 12 mP at the lowest VLP. If the plate has no AB wells the file falls back to 1 on its own."),

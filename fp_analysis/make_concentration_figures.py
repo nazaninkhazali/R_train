@@ -15,7 +15,7 @@ import openpyxl
 
 HERE = "/home/user/R_train/fp_analysis"
 OUT  = f"{HERE}/results/concentration"
-G, WINDOW = 1.052, 223.12
+G, WINDOW = 1.052, 217.2
 C_BUF, C_SMV, C_AP4, C_AP17 = "#257de0", "#f47230", "#ee7fac", "#008a17"
 C_GREY, C_INK, C_SOFT = "#8a93a0", "#14181e", "#dce1e8"
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 9,
@@ -120,7 +120,7 @@ def figure_buf2():
 
     fig, ax = plt.subplots(figsize=(8.6, 5.0))
     xs = np.logspace(np.log10(.15), np.log10(120), 300)
-    ax.plot(xs, 223.12 * xs / (2.75 + xs), color=C_BUF, lw=1.6, alpha=.45, zorder=1)
+    ax.plot(xs, 217.2 * xs / (2.84 + xs), color=C_BUF, lw=1.6, alpha=.45, zorder=1)
     ax.plot(xs, 275.8 * xs / (34.0 + xs), color=C_INK, lw=1.6, alpha=.45, ls=(0, (5, 2)), zorder=1)
     ax.errorbar(v5, sh5, yerr=sd5, fmt="o", ms=6.5, color=C_BUF, mec="white", mew=1.1,
                 lw=0, elinewidth=1, ecolor=C_BUF, capsize=2.5, zorder=3, label="5 nM aptamer")
@@ -140,9 +140,9 @@ def figure_buf2():
                 xy=(70, 186), xytext=(23, 108), fontsize=8.8, color=C_INK, weight="bold",
                 ha="center", arrowprops=dict(arrowstyle="->", color=C_INK, lw=1.2,
                                              connectionstyle="arc3,rad=-0.25"))
-    ax.axvline(2.75, color=C_BUF, lw=1, ls=":", zorder=0)
+    ax.axvline(2.84, color=C_BUF, lw=1, ls=":", zorder=0)
     ax.axvline(34.0, color=C_INK, lw=1, ls=":", zorder=0)
-    ax.text(2.75, -13, "  Kd 2.8", fontsize=8.5, color=C_BUF, weight="bold")
+    ax.text(2.84, -13, "  Kd 2.8", fontsize=8.5, color=C_BUF, weight="bold")
     ax.text(34.0, -13, "  Kd 34", fontsize=8.5, color=C_INK, weight="bold")
     ax.legend(frameon=False, fontsize=9, loc="upper left")
     ax.set_title("Buf-2: only the 5 nM curve reaches a plateau",
@@ -151,7 +151,7 @@ def figure_buf2():
             "extrapolated to an asymptote never observed.",
             transform=ax.transAxes, fontsize=8.6, color="#5a6474")
     fig.text(.012, .022,
-             "Mean ± SD of 3 wells. Curves are one-site fits: 5 nM with both window and Kd free (window 223 mP); "
+             "Mean ± SD of 3 wells. Curves are one-site fits: 5 nM with both window and Kd free (window 217 mP); "
              "20 nM with both free (window\n276 mP, so 70 µg/mL reaches only about 68 % of it). The 56 and 70 µg/mL "
              "points come from the complementary plate of 18\nDecember. The two titrations were run a month apart, "
              "so a day-to-day difference between them is not excluded.",
@@ -184,7 +184,7 @@ def figure_cost(floor5, floor20):
                     color=C_SMV if seen else "white", mec=C_SMV, mew=1.6,
                     lw=0, elinewidth=1, ecolor=C_SMV, capsize=2.5, zorder=3)
     xs = np.logspace(np.log10(.15), np.log10(110), 300)
-    ax.plot(xs, 223.12 * xs / (89.1 + xs), color=C_SMV, lw=1.5, alpha=.5, zorder=2)
+    ax.plot(xs, 217.2 * xs / (85.9 + xs), color=C_SMV, lw=1.5, alpha=.5, zorder=2)
     ax.set_xscale("log"); ax.set_xlim(.15, 110); ax.set_ylim(-20, 130)
     ax.set_xticks([.2, .5, 1, 2, 5, 10, 20, 50, 100])
     ax.get_xaxis().set_major_formatter(matplotlib.ticker.ScalarFormatter())
@@ -205,7 +205,7 @@ def figure_cost(floor5, floor20):
               frameon=False, fontsize=8.8, loc="upper left", bbox_to_anchor=(0, .88))
     fig.text(.012, .022,
              "Measured SMV25 full-length series at 20 nM aptamer, mean ± SD of 3 wells; the curve is the one-site "
-             "fit (Kd 89 µg/mL, window held\nat 223 mP). Floors are 2 × the median replicate SD measured on the "
+             "fit (Kd 86 µg/mL, window held\nat 217 mP). Floors are 2 × the median replicate SD measured on the "
              "plates of each concentration (15.0 mP at 5 nM, 3.5 mP at\n20 nM). The same arithmetic removes M6-2 "
              "full length, a genuine binder, from the result entirely.",
              fontsize=7.6, color="#5a6474", va="bottom")

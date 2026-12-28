@@ -96,22 +96,22 @@ APT_COLOR = {"Buf-2": "257DE0", "SMV25 full": "F47230", "SMV25 variable": "F4723
 #   style "dashed" = Kd far beyond the highest VLP tested, the curve is an extrapolation
 #   style None     = no fit drawn (see the reason on the sheet)
 FIT = {
- "Buf-2":          dict(kd=34.0,  win=275.8, lo=26.3,  hi=41.8,   r2=0.992, style="solid",
+ "Buf-2":          dict(kd=34.0,  win=276.3, lo=26.7,  hi=44.6,   r2=0.992, style="solid",
                         note="Both the window and Kd are fitted: this series reaches 84 % bound, so the plateau is in the data."),
- "SMV25 full":     dict(kd=89.1,  win=223.12, lo=72.9, hi=105.4,  r2=0.950, style="solid",
+ "SMV25 full":     dict(kd=85.9,  win=217.2, lo=70.1, hi=106.9,  r2=0.944, style="solid",
                         note="Window held at the Buf-2 value. Kd is above the highest VLP tested (70 µg/mL), so treat it as an order of magnitude, not a measured constant."),
- "M6-2 full":      dict(kd=239.9, win=223.12, lo=204.0, hi=275.8, r2=0.945, style="dashed",
+ "M6-2 full":      dict(kd=230.1, win=217.2, lo=192.8, hi=281.2, r2=0.932, style="dashed",
                         note="Window held at the Buf-2 value. Kd is roughly 3x beyond the highest VLP tested, so the curve above 70 µg/mL is extrapolation."),
- "SMV25 variable": dict(kd=731.8, win=223.12, lo=574.1, hi=889.6, r2=0.861, style="dashed",
+ "SMV25 variable": dict(kd=724.4, win=217.2, lo=583.4, hi=944.1, r2=0.860, style="dashed",
                         note="Window held at the Buf-2 value. Kd is about 10x beyond the highest VLP tested; the fit mostly reflects the single 70 µg/mL point."),
  "Beier":          dict(kd=361.4, win=223.12, lo=189.4, hi=533.3, r2=0.603, style="dashed",
-                        note="Window held at the Buf-2 value, and this plate ran at 10 nM aptamer. R2 0.60 on data that barely leaves the noise: the curve is indicative only."),
- "M6-2 variable":  dict(kd=None, win=None, lo=None, hi=None, r2=-2.204, style=None,
+                        note="Window held at the OLD Buf-2 value of 223.12 mP: the 1 December Beier plate was not re-analysed when the blank rule changed, because its raw file is no longer to hand. Every other row on this sheet uses the 217.2 mP window. This plate also ran at 10 nM aptamer, and R2 is 0.60 on data that barely leaves the noise, so the curve is indicative only."),
+ "M6-2 variable":  dict(kd=None, win=None, lo=None, hi=None, r2=-2.242, style=None,
                         note="No curve drawn. A one-site fit scores R2 = -2.2 here, i.e. worse than a flat line through the mean: the 70 µg/mL point sits below the 14 and 28 µg/mL points, which no binding curve can reproduce."),
- "AP4-11":         dict(kd=1141.4, win=223.12, lo=812.2, hi=1470.5, r2=0.754, style="dashed",
+ "AP4-11":         dict(kd=1140.2, win=217.2, lo=845.3, hi=1725.8, r2=0.720, style="dashed",
                         note="Window held at the Buf-2 value. The series from 0.2 to 28 µg/mL reads as no binding; the whole curve is "
                              "carried by the single 70 µg/mL point (+12.7 mP, p = 0.04). Kd is about 16x beyond the highest VLP measured."),
- "AP17-4":         dict(kd=None, win=None, lo=None, hi=None, r2=0.267, style=None,
+ "AP17-4":         dict(kd=None, win=None, lo=None, hi=None, r2=-0.012, style=None,
                         note="No curve drawn. No VLP amount gives a shift significantly above the free aptamer, the 70 µg/mL point included "
                              "(+7.6 ± 4.3 mP, p = 0.18), and the fitted Kd spans 79-4245 µg/mL. Drawing a binding curve would imply binding the data do not show."),
 }

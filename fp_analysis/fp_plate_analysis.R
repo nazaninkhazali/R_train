@@ -14,11 +14,12 @@
 #            A: 28, 14, 7, 5.5 | B: 4.5, 3.5, 3, 2.3 | C: 1.7, 0.8, 0.4, 0.2  ug/mL (each in 3 wells)
 #   D1-E12 : VLP only (no aptamer) = the BLANK, 2 wells per concentration (D: 28 ... 3.5, E: 3 ... 0.2)
 #   F1-F3  : fluorescein 1 nM        F4-F6 : fluorescein buffer (10 mM NaOH)
-#   F7-F9  : aptamer buffer only (not used)        F10-F12 : free aptamer (no VLP)
+#   F7-F9  : aptamer buffer only = the blank for F10-F12   F10-F12 : free aptamer (no VLP)
 #   G1-G3  : VLP blank wells (not used)
 #
 # THE PIPELINE (identical for every plate, so plates can be compared)
-#   1. blank per channel = median of ALL VLP-only wells (D1-E12) on raw counts
+#   1. blank per channel, on raw counts, matched to the well: VLP-only wells at the SAME VLP
+#      amount for aptamer + VLP wells; aptamer-buffer wells (F7-F9) for the aptamer-alone wells
 #   2. net parallel / perpendicular = raw - blank;  mP = 1000 (G*par - perp) / (G*par + perp)
 #   3. flag a well when its total intensity differs > 25 % from the median of its replicates
 #   4. binding check: mean of the two highest VLP amounts minus the free aptamer
@@ -41,7 +42,7 @@ exclude   <- if (length(args) >= 6 && nzchar(args[6])) strsplit(args[6], ",")[[1
 SERIES        <- c(28, 14, 7, 5.5, 4.5, 3.5, 3, 2.3, 1.7, 0.8, 0.4, 0.2)   # ug/mL VLP
 UG_TO_NM_VP1  <- 17.14      # 1 ug/mL VLP = 17.14 nM VP1 (VP1 = 58 kDa)
 FLAG_TOL      <- 0.25       # outlier rule (fraction of the replicate median)
-ASSUMED_WINDOW <- 223.12    # mP; the window fitted on Buf-2 16 Nov, used when a plate has no plateau
+ASSUMED_WINDOW <- 217.2    # mP; window fitted on Buf-2 16 Nov with matched blanks, used when a plate has no plateau
 G_REF_FLUOR   <- 0.020      # reference polarization of fluorescein (20 mP) for the G check
 
 ## ------------------------------ READ THE EXPORT ------------------------------
@@ -81,9 +82,25 @@ wells <- wells[wells$role != "-" & !is.na(wells$par) & !is.na(wells$perp), ]
 ## ------------------------------ BLANK, mP, FLAGS -----------------------------
 pool <- c(par = median(wells$par[wells$role == "B"]), perp = median(wells$perp[wells$role == "B"]))
 fb   <- c(par = mean(wells$par[wells$role == "FB"]),  perp = mean(wells$perp[wells$role == "FB"]))
+ab   <- c(par = mean(wells$par[wells$role == "AB"]),  perp = mean(wells$perp[wells$role == "AB"]))
 bl   <- function(role) if (role == "F") fb else pool
-wells$npar  <- wells$par  - ifelse(wells$role == "F", fb["par"],  pool["par"])
-wells$nperp <- wells$perp - ifelse(wells$role == "F", fb["perp"], pool["perp"])
+# Each well is blanked with the control that matches it: the VLP-only wells AT ITS OWN VLP
+# amount for aptamer + VLP wells, the aptamer-buffer wells for the aptamer-alone wells (they
+# hold no VLP), NaOH for fluorescein. Everything else keeps the pooled blank. Pooling every
+# VLP-only well for all of them, as this script did before, mixes two different backgrounds and
+# leaves a false shift of about 12 mP at the lowest VLP amounts, where nothing is bound.
+bvec <- function(ch) vapply(seq_len(nrow(wells)), function(i) {
+  r <- wells$role[i]
+  if (r == "F") return(fb[[ch]])
+  if (r == "A") return(if (any(wells$role == "AB")) ab[[ch]] else pool[[ch]])
+  if (r == "S") {
+    m <- wells[[ch]][wells$role == "B" & !is.na(wells$conc) & wells$conc == wells$conc[i]]
+    if (length(m)) return(mean(m))
+  }
+  pool[[ch]]
+}, numeric(1))
+wells$npar  <- wells$par  - bvec("par")
+wells$nperp <- wells$perp - bvec("perp")
 wells$mP    <- ifelse(wells$role %in% c("S", "A", "F"), 1000 * (G * wells$npar - wells$nperp) / (G * wells$npar + wells$nperp), NA_real_)
 wells$net   <- G * wells$npar + 2 * wells$nperp
 wells$gross <- G * wells$par  + 2 * wells$perp
@@ -94,7 +111,7 @@ for (i in which(wells$role %in% c("S", "A"))) {
 }
 wells$flag <- wells$flag | wells$well %in% exclude
 wells$use  <- wells$role %in% c("S", "A") & !wells$flag
-cat(sprintf("Blank (median of %d VLP-only wells): parallel %.0f, perpendicular %.0f\n", sum(wells$role == "B"), pool["par"], pool["perp"]))
+cat(sprintf("Blank: matched to each VLP amount (%d VLP-only wells); aptamer-alone wells use the %d aptamer-buffer wells.\n    Pooled VLP blank for reference: parallel %.0f, perpendicular %.0f\n", sum(wells$role == "B"), sum(wells$role == "AB"), pool["par"], pool["perp"]))
 cat("Flagged / excluded wells:", if (any(wells$flag)) paste(wells$well[wells$flag], collapse = ", ") else "none", "\n")
 
 ## ------------------------------ DESCRIPTION ----------------------------------

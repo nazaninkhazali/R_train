@@ -1,5 +1,5 @@
 """Common pipeline for comparing FP titration plates (same blank rule, same G, same model, same fit).
-Mirrors make_plate_template.py: pooled VLP-only blank per channel, G on the parallel channel, outlier flag 25 %,
+Blank matched to each well per channel (VLP-only wells at the same VLP amount; aptamer buffer for the aptamer-alone wells), G on the parallel channel, outlier flag 25 %,
 depletion-aware one-site model, closed-form baseline/window for every K, 95 % interval from the F criterion."""
 import numpy as np, sys
 from scipy import stats
@@ -40,8 +40,24 @@ def load(plate):
 def process(wells, G, tol=0.25):
     pool = {k: np.median([w[k] for w in wells if w['role'] == 'B']) for k in ('par', 'perp')}
     fb = {k: np.mean([w[k] for w in wells if w['role'] == 'FB']) for k in ('par', 'perp')}
+    ab = ({k: np.mean([w[k] for w in wells if w['role'] == 'AB']) for k in ('par', 'perp')}
+          if any(w['role'] == 'AB' for w in wells) else pool)
+    matched = {}
     for w in wells:
-        b = fb if w['role'] == 'F' else pool
+        if w['role'] == 'B':
+            matched.setdefault(w['conc'], []).append(w)
+    matched = {c: {k: np.mean([x[k] for x in v]) for k in ('par', 'perp')} for c, v in matched.items()}
+    for w in wells:
+        # the control that matches the well: VLP-only wells at its own VLP amount for the
+        # titration, aptamer buffer for the aptamer-alone wells, NaOH for fluorescein
+        if w['role'] == 'F':
+            b = fb
+        elif w['role'] == 'A':
+            b = ab
+        elif w['role'] == 'S':
+            b = matched.get(w['conc'], pool)
+        else:
+            b = pool
         w['npar'] = w['par'] - b['par']; w['nperp'] = w['perp'] - b['perp']
         gp = G * w['npar']
         w['mP'] = 1000 * (gp - w['nperp']) / (gp + w['nperp']) if w['role'] in ('S', 'A', 'F') else np.nan

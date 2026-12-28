@@ -20,7 +20,7 @@ out_dir   <- if (length(args) >= 2) args[2] else "."
 apt_nM    <- if (length(args) >= 3 && nzchar(args[3])) as.numeric(args[3]) else 20
 vlp_ug    <- if (length(args) >= 4 && nzchar(args[4])) as.numeric(args[4]) else 70
 G         <- if (length(args) >= 5 && nzchar(args[5])) as.numeric(args[5]) else 1.052
-UG_TO_NM_VP1 <- 17.14; ASSUMED_WINDOW <- 223.12      # mP, window fitted on Buf-2 16 Nov (assumption)
+UG_TO_NM_VP1 <- 17.14; ASSUMED_WINDOW <- 217.2      # mP, window fitted on Buf-2 16 Nov with matched blanks (assumption)
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
 raw <- as.matrix(read_excel(xlsx_file, sheet = 1, col_names = FALSE, col_types = "text", .name_repair = "minimal"))

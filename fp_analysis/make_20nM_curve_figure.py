@@ -27,18 +27,18 @@ hiap = {r["aptamer"]: r for r in csv.DictReader(open("results/High_VLP_AP_Buf2/h
 
 APT = [
     # label,             csv key,          colour,    filled, Kd,    window,  extra high-VLP points
-    ("Buf-2",            "Buf-2_20nM",     "#257de0", True,   34.0,  275.8,
+    ("Buf-2",            "Buf-2_20nM",     "#257de0", True,   34.0,  276.3,
      [(56, float(hiap["Buf-2 + 56"]["shift"]), float(hiap["Buf-2 + 56"]["with_VLP_SD"])),
       (70, float(hiap["Buf-2 + 70"]["shift"]), float(hiap["Buf-2 + 70"]["with_VLP_SD"]))]),
-    ("SMV25 full",       "SMV25_full",     "#f47230", True,   89.1,  223.12,
+    ("SMV25 full",       "SMV25_full",     "#f47230", True,   85.9,  217.2,
      [(70, float(hi70["SMV25 full"]["shift"]), float(hi70["SMV25 full"]["with_VLP_SD"]))]),
-    ("M6-2 full",        "M6-2_full",      "#00b894", True,   239.9, 223.12,
+    ("M6-2 full",        "M6-2_full",      "#00b894", True,   230.1, 217.2,
      [(70, float(hi70["M6-2 full"]["shift"]), float(hi70["M6-2 full"]["with_VLP_SD"]))]),
-    ("SMV25 variable",   "SMV25_variable", "#f47230", False,  731.8, 223.12,
+    ("SMV25 variable",   "SMV25_variable", "#f47230", False,  724.4, 217.2,
      [(70, float(hi70["SMV25 variable"]["shift"]), float(hi70["SMV25 variable"]["with_VLP_SD"]))]),
     ("M6-2 variable",    "M6-2_variable",  "#00b894", False,  None,  None,
      [(70, float(hi70["M6-2 variable"]["shift"]), float(hi70["M6-2 variable"]["with_VLP_SD"]))]),
-    ("AP4-11",           "AP4-11_20nM",    "#ee7fac", True,   1141.4, 223.12,
+    ("AP4-11",           "AP4-11_20nM",    "#ee7fac", True,   1140.2, 217.2,
      [(70, float(hiap["AP4-11 + 70"]["shift"]), float(hiap["AP4-11 + 70"]["with_VLP_SD"]))]),
     ("AP17-4",           "AP17-4_20nM",    "#008a17", True,   None,  None,
      [(70, float(hiap["AP17-4 + 70"]["shift"]), float(hiap["AP17-4 + 70"]["with_VLP_SD"]))]),
@@ -115,9 +115,9 @@ fig.text(0.012, 0.028,
  "Circles = full-length aptamer · triangles = variable region only. "
  "Grey band = ±2 SD of the free aptamer, the level below which a shift is noise.\n"
  "Fits are shift = window × VLP/(K$_d$ + VLP), K$_d$ in µg/mL. Solid over the measured range, dashed beyond 70 µg/mL. "
- "Only Buf-2 reaches a plateau, so only its window is fitted (276 mP); the rest are held at Buf-2's 223 mP, which makes their\n"
+ "Only Buf-2 reaches a plateau, so only its window is fitted (276 mP); the rest are held at Buf-2's 217 mP, which makes their\n"
  "K$_d$ an order of magnitude rather than a constant. * = fitted K$_d$ lies beyond the highest VLP measured. "
- "M6-2 variable and AP17-4 get no curve: a one-site fit scores R² = −2.2 and +0.27 there, and neither shows a shift\n"
+ "M6-2 variable and AP17-4 get no curve: a one-site fit scores R² = −2.24 and −0.01 there, and neither shows a shift\n"
  "significantly above its free aptamer at any VLP amount. Beier is not shown: it was run at 10 nM and only to 28 µg/mL.",
  fontsize=8.2, color=MUTED, va="bottom", linespacing=1.5)
 

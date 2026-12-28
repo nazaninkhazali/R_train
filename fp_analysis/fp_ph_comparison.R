@@ -18,7 +18,7 @@ apt_name  <- if (length(args) >= 3 && nzchar(args[3])) args[3] else "aptamer"
 apt_nM    <- if (length(args) >= 4 && nzchar(args[4])) as.numeric(args[4]) else 20
 vlp_ug    <- if (length(args) >= 5 && nzchar(args[5])) as.numeric(args[5]) else 5.5
 G         <- if (length(args) >= 6 && nzchar(args[6])) as.numeric(args[6]) else 1.062
-PH <- c(6, 6.5, 7, 7.5); UG_TO_NM_VP1 <- 17.14; ASSUMED_WINDOW <- 223.12   # mP, window fitted on Buf-2 16 Nov
+PH <- c(6, 6.5, 7, 7.5); UG_TO_NM_VP1 <- 17.14; ASSUMED_WINDOW <- 217.2   # mP, window fitted on Buf-2 16 Nov with matched blanks
 
 raw <- as.matrix(read_excel(xlsx_file, sheet = 1, col_names = FALSE, col_types = "text", .name_repair = "minimal"))
 read_table <- function(title) {
