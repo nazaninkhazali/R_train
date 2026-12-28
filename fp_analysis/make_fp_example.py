@@ -103,12 +103,12 @@ def main(out):
 
     fills = [
         dict(name="Buf-2 16 Nov", date="2026-11-16", g=1.059, gain=178, apt_nM=5, window=217.2,
-             basemode=1, datasets=["Buf-2"], levels=SERIES, par=p1, perp=q1, role=r1, vlp=v1, label=l1),
+             basemode=1, par=p1, perp=q1, role=r1, vlp=v1, label=l1),
         dict(name="AP4-11 16 Dec", date="2026-12-16", g=1.052, gain=167, apt_nM=20, window=217.2,
-             basemode=1, datasets=["AP4-11"], levels=SERIES, par=p2, perp=q2, role=r2, vlp=v2, label=l2),
+             basemode=1, par=p2, perp=q2, role=r2, vlp=v2, label=l2),
         dict(name="SMV25 / M6-2 18 Dec", date="2026-12-18", g=1.052, gain=157, apt_nM=20, window=217.2,
-             basemode=1, datasets=["SMV25 full", "SMV25 variable", "M6-2 full", "M6-2 variable"],
-             levels=[70], par=p3, perp=q3, role=r3, vlp=v3, label=l3),
+             basemode=1,
+             par=p3, perp=q3, role=r3, vlp=v3, label=l3),
     ]
     build(out, 3, 321, fills=fills)
     print("wrote", out)

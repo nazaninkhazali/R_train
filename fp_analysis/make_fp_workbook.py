@@ -116,10 +116,10 @@ def build(out, nplates, nscan, fills=None):
         ws.set_column(C_SCAN - 1, C_SCAN + 10 * NLAB, 11)
         ws.set_column(C_CURVE, C_CURVE + 3 * NLAB, 11)
         ws.write(0, 0, f"{plates[idx]} — one experiment, calculated step by step", f_title)
-        ws.write(1, 0, "Yellow cells are the only ones you type in. Work down the sheet: settings, paste, map, then steps 3 to 10 happen on their own.", f_note1)
+        ws.write(1, 0, "Yellow cells are the only ones you type in. Work down the sheet: settings, paste, map, then everything else, including the dataset and VLP lists in the settings, fills itself in.", f_note1)
 
         # ---------------- settings
-        ws.merge_range(R_SET - 1, 0, R_SET - 1, 7, "SETTINGS", f_band)
+        ws.merge_range(R_SET - 1, 0, R_SET - 1, 3, "SETTINGS", f_band)
         ws.set_row(R_SET - 1, 20)
         sets = [("Experiment name", "", f_in, "Whatever you call this plate. Shown on the Compare sheet."),
                 ("Date", "", f_in, "For your record only."),
@@ -141,18 +141,33 @@ def build(out, nplates, nscan, fills=None):
             ws.write(r, 11, note, f_note1)
             wb.define_name(f"{nm}_{idx}", f"={P}!$C${r + 1}")
 
+        # Both lists are READ FROM THE MAP below, so nothing is typed twice. Steps 6-10, the
+        # chart, Compare and Start here all key on these cells; type over one to override it.
         ws.write(R_SET - 1, 5, "Datasets on this plate", f_sub)
-        ws.write(R_SET, 5, "one per aptamer", f_note1)
+        ws.write(R_SET, 5, "read from the map", f_note1)
         dsets = list(D.get("datasets") or [])
         for k in range(NLAB):
             ws.write(R_SET + 1 + k, 5, f"Dataset {k + 1}", f_note1)
-            inp(R_SET + 1 + k, 6, f_in, dsets[k] if k < len(dsets) else None)
+            if k < len(dsets):                                   # an explicit override
+                ws.write(R_SET + 1 + k, 6, dsets[k], f_in)
+            else:
+                ws.write_formula(R_SET + 1 + k, 6,
+                                 f'=IFERROR(INDEX($F${R_W + 1}:$F${R_W + NW},'
+                                 f'MATCH({k + 1},$Y${R_W + 1}:$Y${R_W + NW},0)),"")', F(border=1))
         ws.write(R_SET - 1, 8, "VLP levels on this plate (ug/mL)", f_sub)
-        ws.write(R_SET, 8, "highest first", f_note1)
+        ws.write(R_SET, 8, "read from the map", f_note1)
         levs = list(D.get("levels") or [])
+        vgrid = f"$B${R_VLP + 1}:$M${R_VLP + 8}"
         for k in range(NLEV):
             ws.write(R_SET + 1 + k, 8, f"Level {k + 1}", f_note1)
-            inp(R_SET + 1 + k, 9, f_innum, levs[k] if k < len(levs) else None)
+            if k < len(levs):                                    # an explicit override
+                ws.write(R_SET + 1 + k, 9, levs[k], f_innum)
+            elif k == 0:
+                ws.write_formula(R_SET + 1, 9, f'=IFERROR(LARGE({vgrid},1),"")', n2)
+            else:
+                pv = f"$J${R_SET + 1 + k}"                      # the level above this one
+                ws.write_formula(R_SET + 1 + k, 9,
+                                 f'=IF({pv}="","",IFERROR(LARGE({vgrid},COUNTIF({vgrid},">="&{pv})+1),""))', n2)
         ws.set_column("L:L", 14)
         ws.set_column("F:F", 13)
         ws.set_column("G:G", 21)
@@ -203,7 +218,8 @@ def build(out, nplates, nscan, fills=None):
         heads = ["Well", "Row", "Col", "Role", "VLP ug/mL", "Dataset", "Raw parallel", "Raw perp.",
                  "Blank parallel", "Blank perp.", "Blank tier", "Net parallel", "Net perp.", "mP",
                  "Total intensity", "Gross total", "Median of its replicates", "Off by",
-                 "Exclude by hand (x)", "Use? 1 = yes", "VLP nM VP1", "mP if used", "par of blanks", "perp of blanks"]
+                 "Exclude by hand (x)", "Use? 1 = yes", "VLP nM VP1", "mP if used", "par of blanks", "perp of blanks",
+                 "Dataset number (helper)"]
         for c, h in enumerate(heads):
             ws.write(R_W_H, c, h, f_h)
         ws.set_row(R_W_H, 46)
@@ -225,7 +241,12 @@ def build(out, nplates, nscan, fills=None):
             ws.write_number(i0, 2, c + 1, n0)
             ws.write_formula(i0, 3, f'=IF({mc}${R_ROLE + 1 + r}="","-",{mc}${R_ROLE + 1 + r})', f_ctr)
             ws.write_formula(i0, 4, f'=IF({mc}${R_VLP + 1 + r}="","",{mc}${R_VLP + 1 + r})', n2)
-            ws.write_formula(i0, 5, f"={mc}${R_LAB + 1 + r}", F(border=1))
+            ws.write_formula(i0, 5, f'=IF({mc}${R_LAB + 1 + r}="","",TRIM({mc}${R_LAB + 1 + r}))', F(border=1))
+            ws.write_formula(i0, 24,
+                             f'=IF(OR($F{e}="",AND($D{e}<>"S",$D{e}<>"A")),"",'
+                             f'IF(COUNTIFS($F${W0}:$F{e},$F{e},$D${W0}:$D{e},"S")'
+                             f'+COUNTIFS($F${W0}:$F{e},$F{e},$D${W0}:$D{e},"A")>1,"",'
+                             f'MAX($Y${R_W_H + 1}:$Y{e - 1})+1))', n0)
             ws.write_formula(i0, 6, f'=IF({mc}${R_PAR + 1 + r}="","",{mc}${R_PAR + 1 + r})', n0)
             ws.write_formula(i0, 7, f'=IF({mc}${R_PERP + 1 + r}="","",{mc}${R_PERP + 1 + r})', n0)
             t1 = f'COUNTIFS({RR("D")},"B",{RR("E")},$E{e},{RR("F")},$F{e})'
@@ -473,7 +494,16 @@ def build(out, nplates, nscan, fills=None):
             ws.write(R_CHK, c, h, f_h)
         ws.set_row(R_CHK, 30)
         free_sds = ",".join(f"$E${G0 + li * (NLEV + 1) + NLEV}" for li in range(NLAB))
+        nS = f'COUNTIF({RR("D")},"S")+COUNTIF({RR("D")},"A")'
+        vg = f"$B${R_VLP + 1}:$M${R_VLP + 8}"
+        too_many_lv = f'IFERROR(IF(ISNUMBER(LARGE({vg},COUNTIF({vg},">="&$J${R_SET + 1 + NLEV})+1)),1,0),0)'
         checks = [
+            ("Map complete (problems found)",
+             f'=IF({nS}=0,"",SUMPRODUCT(({RR("D")}="S")*({RR("E")}=""))'
+             f'+SUMPRODUCT((({RR("D")}="S")+({RR("D")}="A"))*({RR("F")}=""))'
+             f'+MAX(0,MAX({RR("Y")})-{NLAB})+IF($J${R_SET + 1 + NLEV}="",0,{too_many_lv}))',
+             '=IF(C{r}="","",IF(C{r}=0,"Pass","Fail"))',
+             f"Counts aptamer + VLP wells with no VLP amount, aptamer wells with no dataset name, datasets beyond the {NLAB} a plate sheet holds, and VLP levels beyond {NLEV}. Anything above 0 means part of the plate is being ignored."),
             ("Fluorescein wells (mP)", f'=IFERROR(AVERAGEIFS({RR("N")},{RR("D")},"F"),"")',
              '=IF(C{r}="","no fluorescein wells",IF(ABS(C{r}-20)<=5,"Pass",IF(ABS(C{r}-20)<=10,"Caution","Fail")))',
              "Free fluorescein should read 20 +- 5 mP at the right G. Outside that, suspect the dye, the NaOH or the settings."),
@@ -635,9 +665,9 @@ def build(out, nplates, nscan, fills=None):
     sh.write(1, 0, "One sheet per experiment. Fill a plate sheet in from the top; everything below looks after itself.", f_note1)
     sh.write(3, 0, "What to do", f_sub)
     for i, (a, b) in enumerate([
-            ("1. Settings", "Name the experiment, type the G factor and the aptamer concentration, name the datasets, and list the VLP amounts you used."),
+            ("1. Settings", "Name the experiment and type the G factor and the aptamer concentration. Dataset names and VLP amounts are read from the map in step 3, so there is nothing to type for them."),
             ("2. Paste", "Paste the two raw 8x12 tables from the Tecan export: parallel first, then perpendicular."),
-            ("3. Map", "Mark every well: its role, its VLP amount, and which dataset it belongs to."),
+            ("3. Map", "Mark every well: its role, its VLP amount, and which dataset it belongs to. The dataset names and VLP levels in the settings fill themselves in from this."),
             ("4. Read it off", "Step 7 says whether each dataset binds and by how much. Step 8 gives K_d wherever there is a titration."),
             ("5. Compare", "The Compare sheet puts every dataset into one table and one chart.")]):
         sh.write(4 + i, 0, a, f_bold)
