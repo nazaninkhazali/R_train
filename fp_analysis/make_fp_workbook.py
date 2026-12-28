@@ -37,6 +37,7 @@ C_CURVE = 74
 NSAFE = 7                      # chart-data columns per dataset: dots x,y,sd | fit x,y | free-aptamer line x,y
 C_SAFE = C_CURVE + 3 * NLAB + 1      # chart-safe numeric copy of dots, fit and free line
 NCURVE = 61
+FITCHK = 8                     # position of the 'Fit calculated' check in the Step 10 list (after Map complete = 0)
 PARK = 1E-9                    # unused chart points are parked here, off the log axis (min 0.1)
 
 NW = 96
@@ -423,9 +424,12 @@ def build(out, nplates, nscan, fills=None):
                 ws.write_formula(r0, c0 + 1, f"=10^{col(c0)}{e}", n2)
                 K = f"${col(c0 + 1)}{e}"
                 f_ex = f"(2*{ZG}/((APTNM_{idx}+{ZG}+{K})+SQRT((APTNM_{idx}+{ZG}+{K})^2-4*APTNM_{idx}*{ZG})))"
-                ws.write_formula(r0, c0 + 2, f"=SUMPRODUCT({NG}*IFERROR({f_ex},0))", n3)
-                ws.write_formula(r0, c0 + 3, f"=SUMPRODUCT({NG}*IFERROR({f_ex},0)^2)", n3)
-                ws.write_formula(r0, c0 + 4, f"=SUMPRODUCT({YG}*IFERROR({f_ex},0))", n2)
+                # No IF / IFERROR inside SUMPRODUCT: Excel only array-evaluates plain arithmetic there, and
+                # returns 0 for the rest (LibreOffice evaluates both, which hid this). The terms cannot error:
+                # the helper columns are numeric, K > 0, and (A+Z+K)^2 - 4AZ = (A-Z)^2 + K(2A+2Z+K) > 0.
+                ws.write_formula(r0, c0 + 2, f"=SUMPRODUCT({NG}*{f_ex})", n3)
+                ws.write_formula(r0, c0 + 3, f"=SUMPRODUCT({NG}*{f_ex}^2)", n3)
+                ws.write_formula(r0, c0 + 4, f"=SUMPRODUCT({YG}*{f_ex})", n2)
                 Sf, Sff, Sfy = f"${col(c0 + 2)}{e}", f"${col(c0 + 3)}{e}", f"${col(c0 + 4)}{e}"
                 w_free = f"IFERROR(({Sfy}-{Sf}*{Sy}/{n_t})/({Sff}-{Sf}^2/{n_t}),0)"
                 w_fix = f"IFERROR(({Sfy}-{b0}*{Sf})/{Sff},0)"
@@ -505,7 +509,8 @@ def build(out, nplates, nscan, fills=None):
                          f'&IF(({none_ok})=0,"   NO DOTS CAN BE DRAWN: "&IF({CM}=1,"the VLP amounts or the wells are missing from the map","the free-aptamer wells have no dataset name in the map")&" - see STEP 10.","")',
                          f_note1)
         ws.write_formula(0, 8,
-                         f'=IF(N($C${R_CHK + 2})>0,"WARNING: "&$C${R_CHK + 2}&" problem(s) in the map - see STEP 10 at the bottom of this sheet","")',
+                         f'=IF(N($C${R_CHK + 2})>0,"WARNING: "&$C${R_CHK + 2}&" problem(s) in the map - see STEP 10 at the bottom of this sheet",'
+                         f'IF(N($C${R_CHK + 2 + FITCHK})>0,"WARNING: the K_d fit did not calculate - press Ctrl+Alt+F9, see STEP 10",""))',
                          F(bold=True, font_color="#C00000", font_size=11))
         ch = wb.add_chart({"type": "scatter"})
         for li in range(NLAB):            # legend names: blank, not "Column I", when a slot is unused
@@ -551,6 +556,9 @@ def build(out, nplates, nscan, fills=None):
         nS = f'COUNTIF({RR("D")},"S")+COUNTIF({RR("D")},"A")'
         vg = f"$B${R_VLP + 1}:$M${R_VLP + 8}"
         too_many_lv = f'IFERROR(IF(ISNUMBER(LARGE({vg},COUNTIF({vg},">="&$J${R_SET + 1 + NLEV})+1)),1,0),0)'
+        fit_empty = "=" + "+".join(
+            f'IF(AND(N($B${R_K + 1 + li})>=4,MAX(${col(C_SCAN + 10 * li + 3)}${R_SCAN + 1}:${col(C_SCAN + 10 * li + 3)}${R_SCAN + nscan})<=0),1,0)'
+            for li in range(NLAB))
         checks = [
             ("Map complete (problems found)",
              f'=IF({nS}=0,"",SUMPRODUCT(({RR("D")}="S")*({RR("E")}=""))'
@@ -579,6 +587,9 @@ def build(out, nplates, nscan, fills=None):
                                   f'/(GF_{idx}*POOLPAR_{idx}+2*POOLPERP_{idx}),"")',
              '=IF(C{r}="","",IF(C{r}>=2,"Pass",IF(C{r}>=1.5,"Caution","Fail")))',
              "How bright the free aptamer is against the background. Below 2 the plate is underpowered."),
+            ("Fit calculated (datasets with an empty K scan)", fit_empty,
+             '=IF(C{r}="","",IF(C{r}=0,"Pass","Fail"))',
+             "Counts datasets that have a titration but whose K scan summed to nothing, which means the program did not calculate the fit. Press Ctrl+Alt+F9; if it stays above 0, the K_d and the curve on this sheet cannot be trusted."),
             ("Blank changes with VLP", f'=IFERROR(SLOPE($I${G0}:$I${G0 + NLEV - 1},$B${G0}:$B${G0 + NLEV - 1}),"")',
              '=""',
              "For information: if the background climbs steeply with VLP, the matched blank is doing real work."),
