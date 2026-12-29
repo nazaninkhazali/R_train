@@ -74,6 +74,14 @@ def main(out):
                           g=h["G Factor Manual"], gain=h["Gain Optimal"], apt_nM=20, window=217.2, basemode=1, abmode=2,
                           par=par, perp=perp, role=role, vlp=vlp, label=lab, run=run, run_note=note))
         print(f"  {name:16} run-2 wells: {len(notes)}")
+    # 8th sheet: Buf-2 at 5 nM aptamer (16 Nov), the one dataset whose top VLP amounts reach a plateau
+    path = glob(f"{UP}033e6851-*.xlsx")[0]
+    par, perp = read_raw(path)
+    role, vlp, lab = standard_map("Buf-2 5 nM")
+    # the 16 Nov export has no G factor / gain fields in its header: values as recorded for the worked example
+    fills.append(dict(name="Buf-2 5 nM", date="2026-11-16", g=1.059, gain=178,
+                      apt_nM=5, window=217.2, basemode=1, abmode=2, par=par, perp=perp, role=role, vlp=vlp, label=lab))
+    print("  Buf-2 5 nM       2026-11-16  gain 178  G 1.059")
     print("wrote", build(out, len(fills), 321, fills=fills, compare_vlp=70))
 
 

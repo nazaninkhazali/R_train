@@ -1,6 +1,6 @@
-# All aptamers, 20 nM: the 0.2 to 28 ug/mL series and the 70 ug/mL wells on one sheet each
+# All aptamers: 20 nM series with the 70 ug/mL wells on one sheet each, plus Buf-2 at 5 nM
 
-Source: `All_aptamers_template.xlsx` (seven aptamer sheets, Start here, Compare). Each sheet holds the aptamer's own
+Source: `All_aptamers_template.xlsx` (seven 20 nM aptamer sheets, an eighth sheet for Buf-2 at 5 nM, Start here, Compare). Each sheet holds the aptamer's own
 series plate (14 to 16 Dec, run 1) and the 70 ug/mL wells of the 18 Dec plate copied in as run 2. All at 20 nM aptamer,
 G 1.052, matched blanks, 217.2 mP reference window (taken from Buf-2). One curve is fitted per aptamer through all amounts.
 
@@ -47,11 +47,29 @@ the 70 ug/mL shifts are within 0.5 mP of the earlier separate 18 Dec sheets.
    median replicate SD of its own sheet (3.8 mP) instead of the 18 Dec plate (13.2 mP), so the template calls it weak. One
    p-value of 0.04 out of 13 amounts is what chance alone gives about half the time; do not quote AP4-11 as a binder.
 
+## Does any aptamer reach a plateau?
+
+Charts are in real mP (Compare has a switch for the shift view). A dash-dot line at the fitted maximum is drawn only where the
+two highest VLP amounts agree within 5 %; otherwise the sheet says how far up its own curve the top amount sits.
+
+| Dataset | Top amount | Share of fitted maximum there | Status |
+|---|---|---|---|
+| Buf-2, 5 nM (16 Nov, eighth sheet) | 28 ug/mL | 91 % | **plateau reached** (shift 180 at 14, 178 at 28; fitted maximum 269 mP; K_d 2.84, 1.84 to 4.38) |
+| Buf-2, 20 nM | 70 ug/mL | 66 % | not reached; the fitted curve needs roughly 320 ug/mL for 90 % |
+| M6-2 full, 20 nM | 70 ug/mL | 62 % | not reached; roughly 380 ug/mL for 90 % |
+| SMV25 full, 20 nM | 70 ug/mL | 27 % | not reached; K_d range runs off the scan, so the data do not say where it flattens |
+| SMV25 variable, AP4-11 | 70 ug/mL | 27 % | not reached, same reason (weak shifts) |
+| M6-2 variable, AP17-4 | 70 ug/mL | - | no binding detected, so nothing to plateau |
+
+The percentages come from the fitted curve, so for the 20 nM datasets they are model-dependent estimates (the window is
+assumed, the plateau is not measured). Only Buf-2 at 5 nM has a measured plateau. The 5 nM plate ends at 28 ug/mL and the 20 nM runs at 70 ug/mL, and the two are different aptamer concentrations, so the 5 nM plateau says nothing about where the 20 nM curves will flatten. To see a plateau for the other aptamers, either lower the aptamer concentration (5 nM, as for
+Buf-2) or push VLP into the hundreds of ug/mL.
+
 ## What this does not show
 
 - It does not show that AP4-11, AP17-4 or M6-2 variable cannot bind: only that no shift above the noise appears up to
   70 ug/mL at 20 nM aptamer in this buffer.
-- It does not rank affinities: no aptamer has a K_d measured from a plateau here.
+- It does not rank affinities: apart from Buf-2 at 5 nM, no aptamer has a K_d measured from a plateau here.
 - The 70 ug/mL wells come from one plate per aptamer (and 56 ug/mL for Buf-2). Day-to-day variation is handled for the free aptamer
   only; there is no replicate of the 70 ug/mL result on another day.
 - Recalculated in LibreOffice and checked by reading the file's XML; not opened in Excel.

@@ -35,8 +35,8 @@ R_CHART = 256
 C_SCAN = 30                    # K scan tables, 10 columns apart
 R_SCAN_H, R_SCAN = 3, 4
 C_CURVE = 74
-NSAFE = 13                     # chart-data columns per dataset: dots x,y,sd | tested range lo,hi | fit over the tested range x,y |
-                               #   fit below it x,y | fit above it x,y | free-aptamer line x,y
+NSAFE = 15                     # chart-data columns per dataset: dots x,y,sd | tested range lo,hi | fit over the tested range x,y |
+                               #   fit below it x,y | fit above it x,y | free-aptamer line x,y | fitted plateau line x,y
 C_SAFE = C_CURVE + 3 * NLAB + 1      # chart-safe numeric copy of dots, fit and free line
 NCURVE = 61
 C_LEV = C_SAFE + NSAFE * NLAB + 1   # the list of VLP levels read from the map (one cell per level)
@@ -423,6 +423,8 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
         for c, h in enumerate(kh):
             ws.write(R_K_H, c, h, f_h)
         ws.merge_range(R_K_H, 12, R_K_H, 22, "What this fit means", f_h)
+        for c_, h_ in ((23, "Top amount, share of fitted maximum"), (24, "Plateau?"), (25, "Plateau status")):
+            ws.write(R_K_H, c_, h_, f_h)
         ws.set_row(R_K_H, 46)
         for li in range(NLAB):
             i0, e = R_K + li, R_K + li + 1
@@ -447,6 +449,21 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
             # plateau: do the two highest VLP amounts give the same shift?
             top = lambda n: f'INDEX($J${g_lo}:$J${g_hi},MATCH(LARGE($S${g_lo}:$S${g_hi},{n}),$S${g_lo}:$S${g_hi},0))'
             ws.write_formula(i0, 11, f'=IF(OR($B{e}=\"\",$B{e}<4),"",IFERROR(IF(ABS({top(1)}-{top(2)})/MAX(1,ABS({top(1)}))<0.05,"measured","assumed"),"assumed"))', f_ctr)
+            # plateau status: how far up its own curve the highest tested amount sits, and a plain verdict
+            S_ = f"$S${g_lo}:$S${g_hi}"
+            Zt = f"(LARGE({S_},1)*NMPERUG_{idx})"
+            Kn = f"($D{e}*NMPERUG_{idx})"
+            At = f"APTNM_{idx}"
+            ws.write_formula(i0, 23, f'=IF(OR($B{e}="",N($B{e})<4,NOT(ISNUMBER($D{e}))),"",IFERROR(2*{Zt}/(({At}+{Zt}+{Kn})'
+                                     f'+SQRT(({At}+{Zt}+{Kn})^2-4*{At}*{Zt})),""))', pct0)
+            vtop = f'IFERROR(INDEX($P${g_lo}:$P${g_hi},MATCH(LARGE({S_},1),{S_},0)),"")'
+            edge = f'OR($E{e}<=MIN({SC1})/NMPERUG_{idx}*1.05,$F{e}>=MAX({SC1})/NMPERUG_{idx}/1.05)'
+            ws.write_formula(i0, 24, f'=IF(OR({lab_ref}="",N($B{e})<4),"",IF({vtop}="no binding detected","no binding detected",'
+                                     f'IF($L{e}="measured","reached","not reached")))', f_ctr)
+            ws.write_formula(i0, 25, f'=IF($Y{e}="","",IF($Y{e}="no binding detected","no binding detected: nothing to plateau",'
+                                     f'IF($Y{e}="reached","reached: the top amount is "&TEXT($X{e},"0%")&" of the fitted maximum",'
+                                     f'IF({edge},"not reached; the K_d range runs off the scan, so the data do not say where it flattens",'
+                                     f'"not reached: the top amount is "&TEXT($X{e},"0%")&" of the fitted maximum"))))', f_note1)
             ws.merge_range(i0, 12, i0, 22, "", f_wrapb)
             ws.write_formula(i0, 12, f'=IF({lab_ref}="","",IF(OR($B{e}=\"\",$B{e}<4),"No titration on this plate — read the verdict in step 7 instead",'
                                      f'IF(BASEMODE_{idx}=2,"Baseline fixed at the free aptamer","Baseline fitted")'
@@ -542,7 +559,8 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
             k_e = R_K + 1 + li
             for c, h in enumerate([f"dataset {li + 1}: VLP", "y (mP or shift)", "SD", "tested from", "tested to",
                                    "fit, tested range: VLP", "fit, tested range: y", "fit below: VLP", "fit below: y",
-                                   "fit above: VLP", "fit above: y", "free line: VLP", "free line: mP"]):
+                                   "fit above: VLP", "fit above: y", "free line: VLP", "free line: mP",
+                                   "plateau line: VLP", "plateau line: y"]):
                 ws.write(R_SCAN_H, sc + c, h, f_h)
             for k in range(NLEV):
                 e = g_lo + k
@@ -576,12 +594,17 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
             for k, xv in enumerate((0.1, 100)):
                 ws.write_formula(R_SCAN + k, sc + 11, f"=IF({fv},{xv},{PARK})", n3)
                 ws.write_formula(R_SCAN + k, sc + 12, f"=IF({fv},$D${free_e},0)", n2)
+            # the fitted plateau (baseline + window), drawn only where the data actually reach one
+            pl = f'$Y${k_e}="reached"'
+            for k, xv in enumerate((0.1, 100)):
+                ws.write_formula(R_SCAN + k, sc + 13, f"=IF({pl},{xv},{PARK})", n3)
+                ws.write_formula(R_SCAN + k, sc + 14, f"=IF({pl},IF({CM}=1,N($H${k_e})+N($G${k_e}),N($G${k_e})),0)", n2)
         # caption: says what the dots are, and shouts when none can be drawn
         none_ok = "+".join(f'COUNTIF(${col(C_SAFE + NSAFE * li)}${R_SCAN + 1}:${col(C_SAFE + NSAFE * li)}${R_SCAN + NLEV},">0.01")'
                            for li in range(NLAB))
         ws.write_formula(R_CHART - 1, 0,
                          f'="Dots = mean of the wells at each VLP amount ("&IF({CM}=1,"actual mP","shift above the free aptamer")&"), bars = SD, solid line = best fit over the VLP amounts tested, dotted line = the same curve extended below and above them (a trend we assume, not measured)'
-                         f'"&IF({CM}=1,", dashed line = free aptamer","")&". Unused datasets are not drawn."'
+                         f'"&IF({CM}=1,", dashed line = free aptamer","")&". A dash-dot line = the fitted plateau, drawn only where the data reach one (status under the chart). Unused datasets are not drawn."'
                          f'&IF(({none_ok})=0,"   NO DOTS CAN BE DRAWN: "&IF({CM}=1,"the VLP amounts or the wells are missing from the map","the free-aptamer wells have no dataset name in the map")&" - see STEP 10.","")',
                          f_note1)
         ws.write_formula(0, 8,
@@ -622,13 +645,23 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
                            "values": [plates[idx], R_SCAN, sc + 12, R_SCAN + 1, sc + 12],
                            "marker": {"type": "none"},
                            "line": {"color": PALETTE[li], "width": 1.25, "dash_type": "dash"}})
+            ch.add_series({"name": f"fitted plateau {li + 1}",
+                           "categories": [plates[idx], R_SCAN, sc + 13, R_SCAN + 1, sc + 13],
+                           "values": [plates[idx], R_SCAN, sc + 14, R_SCAN + 1, sc + 14],
+                           "marker": {"type": "none"},
+                           "line": {"color": PALETTE[li], "width": 1.25, "dash_type": "long_dash_dot"}})
         ch.set_x_axis({"name": "VLP (ug/mL, log scale)", "log_base": 10, "min": 0.1, "max": 100,
                        "major_gridlines": {"visible": False}})
         ch.set_y_axis({"name": [plates[idx], R_CHART - 1, 25 + NLAB], "major_gridlines": {"visible": True}})
         ch.set_title({"name": "Binding on this plate"})
         ch.set_size({"width": 780, "height": 450})
-        ch.set_legend({"position": "bottom", "delete_series": [5 * i + o for i in range(NLAB) for o in (1, 2, 3, 4)]})
+        ch.set_legend({"position": "bottom", "delete_series": [6 * i + o for i in range(NLAB) for o in (1, 2, 3, 4, 5)]})
         ws.insert_chart(R_CHART, 0, ch)
+        ws.write(R_CHART + 24, 0, "Plateau status", f_sub)
+        for li in range(NLAB):
+            nm_c = f"$G${R_SET + 2 + li}"
+            ws.write_formula(R_CHART + 25 + li, 0,
+                             f'=IF({nm_c}="","",{nm_c}&": "&IF($Z${R_K + 1 + li}="","only one or a few VLP amounts, no curve fitted",$Z${R_K + 1 + li}))', f_bold)
 
         # ---------------- step 10: checks
         ws.merge_range(R_CHK - 2, 0, R_CHK - 2, 7, "STEP 10 — QUALITY CHECKS", f_band)
@@ -703,13 +736,17 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
     cs.set_column("C:I", 13)
     cs.set_column("J:J", 21)
     cs.set_column("K:K", 38)
+    cs.set_column("L:L", 18)
     cs.write(0, 0, "Compare the experiments", f_title)
     cs.write(1, 0, "Every dataset from every plate sheet. Empty rows are unused slots. The chart below shows eight of them — it picks the first eight by itself, and you can type a different dataset name over any of the yellow cells in row 1, far to the right, to swap one in.", f_note1)
     cs.write(2, 6, "Compare at this VLP (ug/mL):", f_note1)
     cs.write(2, 9, compare_vlp, f_innum)
     wb.define_name("CMPVLP", "=Compare!$J$3")
+    cs.write(2, 0, "Chart y-axis: 1 = actual mP, 2 = shift above the free aptamer", f_note1)
+    cs.write(2, 4, 1, f_inctr)
+    wb.define_name("CMPMODE", "=Compare!$E$3")
     for c, h in enumerate(["Dataset", "Experiment", "K_d (ug/mL)", "95% from", "95% to", "Window (mP)",
-                           "VLP amounts", "Shift there", "% bound there", "Verdict there", "What this fit means"]):
+                           "VLP amounts", "Shift there", "% bound there", "Verdict there", "What this fit means", "Plateau?"]):
         cs.write(3, c, h, f_h)
     cs.set_row(3, 46)
     rowi, slots = 4, []
@@ -735,6 +772,7 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
             for c, src, fmt in ((7, "J", n1), (8, "O", pct0), (9, "P", F(border=1))):
                 cs.write_formula(rowi, c, f'=IF($A{e}="","",IFERROR(INDEX({P}!${src}${g_lo}:${src}${g_hi},{look}),"—"))', fmt)
             cs.write_formula(rowi, 10, f'=IF($A{e}="","",{P}!$M${k_e})', f_wrapb)
+            cs.write_formula(rowi, 11, f'=IF($A{e}="","",{P}!$Y${k_e})', f_wrapb)
             cs.set_row(rowi, 40)
             slots.append((plates[pi], li, rowi))
             rowi += 1
@@ -744,11 +782,12 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
     #      combined chart can show any eight of them without volatile INDIRECT references
     NSLOT = nplates * NLAB
     C_SN = 20                              # slot names, then a 1..n counter for the used ones
-    C_CX = C_SN + 2                        # fitted curve pieces, one column per slot: x then y for each of the
-    #                                        three pieces (tested range, below it, above it)
-    C_GN = C_CX + 6 * NSLOT                # stacked group rows: name, VLP, shift, SE
-    C_PK = C_GN + 5                        # eight chart slots, nine columns each: dots x,y,sd + three curve pieces x,y
-    PKW = 9
+    C_CX = C_SN + 3                        # (C_SN + 2 holds each slot's fitted baseline in mP)
+    #                                        curve pieces, one column per slot: x then y for each of the three pieces
+    #                                        (tested range, below it, above it), then the plateau line x, y
+    C_GN = C_CX + 8 * NSLOT                # stacked group rows: name, VLP, shift, SE, actual mP
+    C_PK = C_GN + 6                        # eight chart slots, eleven columns each: dots x,y,sd + three curve pieces + plateau line
+    PKW = 11
     cs.write(0, C_SN, "Behind the chart — nothing to type here. The yellow cells to the right pick what the chart shows.", f_note1)
     for s_i, (pname, li, _r) in enumerate(slots):
         Q = f"'{pname}'"
@@ -759,6 +798,7 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
                          f'=IF(${col(C_SN)}${2 + s_i}="","",'
                          f'SUMPRODUCT((LEN(${col(C_SN)}$2:${col(C_SN)}${2 + s_i})>0)*1))', n0)
         sc_ = C_SAFE + NSAFE * li
+        cs.write_formula(1 + s_i, C_SN + 2, f'=IF(ISNUMBER({Q}!$H${R_K + 1 + li}),{Q}!$H${R_K + 1 + li},0)', n2)
         for k in range(NCURVE):
             for q_ in range(6):
                 src_ = f"{Q}!${col(sc_ + 5 + q_)}${R_SCAN + 1 + k}"
@@ -770,18 +810,26 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
                     lift_ = f"IF(AND(CHARTMODE_{s_i // NLAB}=1,ISNUMBER({Q}!$H${R_K + 1 + li})),{Q}!$H${R_K + 1 + li},0)"
                     cs.write_formula(1 + k, C_CX + q_ * NSLOT + s_i,
                                      f"=IF({Q}!${col(sc_ + 4 + q_)}${R_SCAN + 1 + k}>0.01,{src_}-{lift_},0)", n2)
+        for k in range(2):                                   # the plateau line has two points
+            lift_ = f"IF(AND(CHARTMODE_{s_i // NLAB}=1,ISNUMBER({Q}!$H${R_K + 1 + li})),{Q}!$H${R_K + 1 + li},0)"
+            cs.write_formula(1 + k, C_CX + 6 * NSLOT + s_i, f"={Q}!${col(sc_ + 13)}${R_SCAN + 1 + k}", n3)
+            cs.write_formula(1 + k, C_CX + 7 * NSLOT + s_i,
+                             f"=IF({Q}!${col(sc_ + 13)}${R_SCAN + 1 + k}>0.01,{Q}!${col(sc_ + 14)}${R_SCAN + 1 + k}-{lift_},0)", n2)
         g_lo = R_G + 1 + li * (NLEV + 1)
         for k in range(NLEV):
             r = 1 + s_i * NLEV + k
             cs.write_formula(r, C_GN, nm, f_note1)
             for cc_, src in ((1, "B"), (2, "J"), (3, "E")):
                 cs.write_formula(r, C_GN + cc_, f"={Q}!${src}${g_lo + k}", n2)
+            # actual mP of the level: the run-1 free aptamer plus the shift
+            cs.write_formula(r, C_GN + 4, f'=IFERROR(IF(ISNUMBER({Q}!$J${g_lo + k}),{Q}!$D${g_lo + NLEV}+{Q}!$J${g_lo + k},""),"")', n2)
 
     RSN = f"${col(C_SN)}$2:${col(C_SN)}${1 + NSLOT}"
     RCNT = f"${col(C_SN + 1)}$2:${col(C_SN + 1)}${1 + NSLOT}"
     RGN = f"${col(C_GN)}$2:${col(C_GN)}${1 + NSLOT * NLEV}"
     RCP = lambda q_: f"${col(C_CX + q_ * NSLOT)}$2:${col(C_CX + (q_ + 1) * NSLOT - 1)}${1 + NCURVE}"
     GV = lambda o: f"${col(C_GN + o)}$2:${col(C_GN + o)}${1 + NSLOT * NLEV}"
+    RBASE = f"${col(C_SN + 2)}$2:${col(C_SN + 2)}${1 + NSLOT}"
 
     cc = wb.add_chart({"type": "scatter"})
     for j in range(8):
@@ -793,16 +841,24 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
         # plain numbers only: a row with nothing to show is parked off the chart (see Step 9)
         for k in range(NLEV):
             vx, vy, vs = (f"INDEX({GV(o)},{mrow}+{k})" for o in (1, 2, 3))
+            vy = f"IF(CMPMODE=1,INDEX({GV(4)},{mrow}+{k}),{vy})"
             ok = f"AND(ISNUMBER({vx}),ISNUMBER({vy}))"
             cs.write_formula(1 + k, c0, f"=IFERROR(IF({ok},{vx},{PARK}),{PARK})", n3)
             cs.write_formula(1 + k, c0 + 1, f"=IFERROR(IF({ok},{vy},0),0)", n2)
             cs.write_formula(1 + k, c0 + 2, f"=IFERROR(IF({ok},IF(ISNUMBER({vs}),{vs},0),0),0)", n2)
         for k in range(NCURVE):
             for q_ in range(3):
-                fx, fy = f"INDEX({RCP(2 * q_)},{k + 1},{mcol})", f"INDEX({RCP(2 * q_ + 1)},{k + 1},{mcol})"
+                fx = f"INDEX({RCP(2 * q_)},{k + 1},{mcol})"
+                fy = f"INDEX({RCP(2 * q_ + 1)},{k + 1},{mcol})+IF(CMPMODE=1,INDEX({RBASE},{mcol}),0)"
                 ok = f"AND(ISNUMBER({fx}),ISNUMBER({fy}))"
                 cs.write_formula(1 + k, c0 + 3 + 2 * q_, f"=IFERROR(IF({ok},{fx},{PARK}),{PARK})", n3)
                 cs.write_formula(1 + k, c0 + 4 + 2 * q_, f"=IFERROR(IF({ok},{fy},0),0)", n2)
+        for k in range(2):                                   # plateau line: only datasets that reach one have x above the parking value
+            fx = f"INDEX({RCP(6)},{k + 1},{mcol})"
+            fy = f"INDEX({RCP(7)},{k + 1},{mcol})+IF(CMPMODE=1,INDEX({RBASE},{mcol}),0)"
+            ok = f"AND(ISNUMBER({fx}),ISNUMBER({fy}))"
+            cs.write_formula(1 + k, c0 + 9, f"=IFERROR(IF({ok},{fx},{PARK}),{PARK})", n3)
+            cs.write_formula(1 + k, c0 + 10, f"=IFERROR(IF({ok},{fy},0),0)", n2)
         clr = PALETTE[j % len(PALETTE)]
         cn = "Compare"
         cc.add_series({"name": [cn, 0, c0 + 1],
@@ -822,13 +878,18 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
                            "categories": [cn, 1, c0 + 3 + 2 * q_, NCURVE, c0 + 3 + 2 * q_],
                            "values": [cn, 1, c0 + 4 + 2 * q_, NCURVE, c0 + 4 + 2 * q_],
                            "marker": {"type": "none"}, "smooth": True, "line": ln})
+        cc.add_series({"name": f"fitted plateau {j + 1}",
+                       "categories": [cn, 1, c0 + 9, 2, c0 + 9],
+                       "values": [cn, 1, c0 + 10, 2, c0 + 10],
+                       "marker": {"type": "none"}, "line": {"color": clr, "width": 1.25, "dash_type": "long_dash_dot"}})
     cs.write(0, C_PK - 1, "Chart picks:", f_sub)
+    cs.write_formula(1, C_PK - 1, '=IF(CMPMODE=1,"mP (blank-subtracted)","Shift above free aptamer (mP)")', f_note1)
     cc.set_x_axis({"name": "VLP (ug/mL, log scale)", "log_base": 10, "min": 0.1, "max": 100,
                    "major_gridlines": {"visible": False}})
-    cc.set_y_axis({"name": "Shift above free aptamer (mP)", "major_gridlines": {"visible": True}})
+    cc.set_y_axis({"name": [cn, 1, C_PK - 1], "major_gridlines": {"visible": True}})
     cc.set_title({"name": "All experiments on one scale"})
     cc.set_size({"width": 920, "height": 540})
-    cc.set_legend({"position": "bottom", "delete_series": [4 * i + o for i in range(8) for o in (1, 2, 3)]})
+    cc.set_legend({"position": "bottom", "delete_series": [5 * i + o for i in range(8) for o in (1, 2, 3, 4)]})
     cs.insert_chart(rowi + 3, 0, cc)
 
     # ============================================================ Start here
@@ -839,6 +900,7 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
     sh.set_column("D:D", 21)
     sh.set_column("E:F", 14)
     sh.set_column("G:G", 18)
+    sh.set_column("H:H", 20)
     sh.write(0, 0, "FP analysis workbook", f_title)
     sh.write(1, 0, "One sheet per experiment. Fill a plate sheet in from the top; everything below looks after itself.", f_note1)
     sh.write(3, 0, "What to do", f_sub)
@@ -858,7 +920,7 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
         sh.write(11 + i, 0, a, fm)
         sh.write(11 + i, 1, b, f_txt)
     sh.write(17, 0, "Every dataset in this file", f_sub)
-    for c, h in enumerate(["Dataset", "Experiment", "At VLP (ug/mL)", "Binds?", "Shift (mP)", "% bound", "K_d (ug/mL)"]):
+    for c, h in enumerate(["Dataset", "Experiment", "At VLP (ug/mL)", "Binds?", "Shift (mP)", "% bound", "K_d (ug/mL)", "Plateau reached?"]):
         sh.write(18, c, h, f_h)
     sh.set_row(18, 30)
     for i, (pn, li, crow) in enumerate(slots):
@@ -875,6 +937,7 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
         sh.write_formula(r0, 3, f'=IF($A{e}="","",{at("P")})', keyt)
         sh.write_formula(r0, 4, f'=IF($A{e}="","",{at("J")})', n1)
         sh.write_formula(r0, 5, f'=IF($A{e}="","",{at("O")})', pct0)
+        sh.write_formula(r0, 7, f'=IF($A{e}="","",Compare!$L{ce})', f_ctr)
         k_e = R_K + 1 + li          # only quote K_d where the curve actually pins it down
         sh.write_formula(r0, 6, f'=IF($A{e}="","",IF({Q}!$L${k_e}="measured",Compare!$C{ce},'
                                 f'IF(N({Q}!$B${k_e})>=4,"not pinned down","")))', n2)
@@ -911,7 +974,7 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
         ("SSE", "Sum of squared errors: how far the dots sit from a trial curve, squared and added up. Smaller is a better fit.", "Step 8"),
         ("Window", "The mP distance between free aptamer and fully bound aptamer. % bound = shift divided by the window.", "Steps 7, 8"),
         ("Run", "One plate or one day. Wells copied from a second plate onto the same sheet get 2 in the Run grid. Each run is compared with the free-aptamer wells of its own run and blanked with its own blank wells, because the free aptamer and the counts can differ from day to day. The curve is then fitted through all runs together.", "Step 2"),
-        ("Plateau", "The curve flattening at high VLP. Without it the window can only be assumed, and K_d becomes an estimate.", "Step 8"),
+        ("Plateau", "The curve flattening at high VLP, so the shift stops growing. Without it the window can only be assumed, and K_d becomes an estimate. The file calls a plateau reached only when the two highest VLP amounts give the same shift (within 5 %); the chart then draws a dash-dot line at the fitted maximum. Otherwise it says how far up its own curve the top amount sits.", "Step 8, Step 9"),
         ("K_d", "The VLP amount at which half the aptamer is bound. Smaller means tighter. It is an apparent value here, because a VLP carries many sites.", "Step 8"),
         ("Ligand depletion", "A tight aptamer uses up a real share of the sites, so free VLP is less than the amount added. The fit allows for this.", "Step 8"),
         ("Baseline", "Where the fitted curve starts: fitted, or forced to the measured free aptamer. The choice can move K_d, so the file always says which was used.", "Step 8"),
