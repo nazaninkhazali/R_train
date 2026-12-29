@@ -26,8 +26,9 @@ R_PERP_H, R_PERP = 29, 30
 R_ROLE_H, R_ROLE = 41, 42
 R_VLP_H, R_VLP = 52, 53
 R_LAB_H, R_LAB = 63, 64
-R_W_H, R_W = 75, 76            # 96-well table
-R_G_H, R_G = 174, 175          # group table
+R_RUN_H, R_RUN = 74, 75          # optional Run grid (second plate or day on the same sheet)
+R_W_H, R_W = 86, 87            # 96-well table
+R_G_H, R_G = 185, 186          # group table
 R_K_H, R_K = 230, 231          # per-dataset fit summary      (these four move with the number of levels)
 R_CHK = 240
 R_CHART = 256
@@ -69,10 +70,11 @@ def col(i):
     return s
 
 
-def build(out, nplates, nscan, fills=None, nlev=None):
+def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
     """fills[i], when given, pre-fills plate sheet i. Keys: name, date, g, gain, apt_nM,
     window, basemode, tol, datasets (4 names), levels (up to NLEV), par, perp (8x12 grids
-    of numbers or None), role, vlp, label (8x12 grids of strings/numbers or None)."""
+    of numbers or None), role, vlp, label (8x12 grids of strings/numbers or None), run (optional 8x12 grid: empty =
+    run 1, 2 = wells of a second plate or day on the same sheet), run_note (text shown under the Run grid)."""
     if nlev:
         set_levels(nlev)
     fills = list(fills or [])
@@ -231,6 +233,20 @@ def build(out, nplates, nscan, fills=None, nlev=None):
                 ws.write(rd + i, 0, LET[i], f_h)
                 for j in range(12):
                     inp(rd + i, 1 + j, fmt, grid[i][j] if grid else None)
+        # optional Run grid: wells of a second plate or day. Each run is measured against its OWN free aptamer, and
+        # blanked with its OWN blank wells (gain differs between plates). Empty = run 1.
+        ws.write(R_RUN_H - 1, 0, "Run (optional) — leave empty for the main plate; type 2 for wells copied from a second plate or day", f_sub)
+        ws.write_blank(R_RUN_H, 0, None, f_h)
+        for j in range(12):
+            ws.write_number(R_RUN_H, 1 + j, j + 1, f_h)
+        rgrid = D.get("run")
+        for i in range(8):
+            ws.write(R_RUN + i, 0, LET[i], f_h)
+            for j in range(12):
+                inp(R_RUN + i, 1 + j, f_inctr, rgrid[i][j] if rgrid else None)
+        ws.conditional_format(R_RUN, 1, R_RUN + 7, 12, {"type": "cell", "criteria": ">", "value": 1,
+                                                       "format": wb.add_format({"bg_color": "#E4DFEC"})})
+        ws.write(R_RUN + 8, 0, D.get("run_note") or "Each run is compared with the free-aptamer wells of its own run, so a run needs its own aptamer-alone (A) wells and its own blank wells (B, and AB if the blank setting is 2). VLP amounts must differ between runs: a shared amount would pool the wells.", f_note1)
         for rcode, fill in ROLE_FILL.items():
             ws.conditional_format(R_ROLE, 1, R_ROLE + 7, 12, {
                 "type": "cell", "criteria": "==", "value": f'"{rcode}"',
@@ -246,8 +262,10 @@ def build(out, nplates, nscan, fills=None, nlev=None):
                  "Total intensity", "Gross total", "Median of its replicates", "Off by",
                  "Exclude by hand (x)", "Use? 1 = yes", "VLP nM VP1", "mP if used", "par of blanks", "perp of blanks",
                  "Dataset number (helper)", "Dataset as typed (helper)"]
+        heads += ["", "", "", "Run (helper)"]
         for c, h in enumerate(heads):
-            ws.write(R_W_H, c, h, f_h)
+            if h:
+                ws.write(R_W_H, c, h, f_h)
         ws.set_row(R_W_H, 46)
         W0, W1 = R_W + 1, R_W + NW
         RR = lambda c: f"${c}${W0}:${c}${W1}"
@@ -283,12 +301,14 @@ def build(out, nplates, nscan, fills=None, nlev=None):
             ws.write_formula(i0, 7, f'=IF({mc}${R_PERP + 1 + r}="","",{mc}${R_PERP + 1 + r})', n0)
             t1 = f'COUNTIFS({RR("D")},"B",{RR("E")},$E{e},{RR("F")},$F{e})'
             t2 = f'COUNTIFS({RR("D")},"B",{RR("E")},$E{e})'
-            ab_n = f'COUNTIFS({RR("D")},"AB",{RR("F")},$F{e})'
+            ab_n = f'COUNTIFS({RR("D")},"AB",{RR("F")},$F{e},{RR("AD")},$AD{e})'
+            ab_run = f'COUNTIFS({RR("D")},"AB",{RR("AD")},$AD{e})'
             is_ab = f'AND($D{e}="A",ABMODE_{idx}=2,COUNTIF({RR("D")},"AB")>0)'
             for cc, ch, pool in ((8, "G", f"POOLPAR_{idx}"), (9, "H", f"POOLPERP_{idx}")):
                 fb = f'AVERAGEIF({RR("D")},"FB",{RR(ch)})'
-                ab = (f'IF({ab_n}>0,AVERAGEIFS({RR(ch)},{RR("D")},"AB",{RR("F")},$F{e}),'
-                      f'AVERAGEIF({RR("D")},"AB",{RR(ch)}))')
+                ab = (f'IF({ab_n}>0,AVERAGEIFS({RR(ch)},{RR("D")},"AB",{RR("F")},$F{e},{RR("AD")},$AD{e}),'
+                      f'IF({ab_run}>0,AVERAGEIFS({RR(ch)},{RR("D")},"AB",{RR("AD")},$AD{e}),'
+                      f'AVERAGEIF({RR("D")},"AB",{RR(ch)})))')
                 m1 = f'AVERAGEIFS({RR(ch)},{RR("D")},"B",{RR("E")},$E{e},{RR("F")},$F{e})'
                 m2 = f'AVERAGEIFS({RR(ch)},{RR("D")},"B",{RR("E")},$E{e})'
                 ws.write_formula(i0, cc, f'=IFERROR(IF($D{e}="F",{fb},IF({is_ab},{ab},'
@@ -301,7 +321,7 @@ def build(out, nplates, nscan, fills=None, nlev=None):
             ws.write_formula(i0, 14, f'=IFERROR(GF_{idx}*$L{e}+2*$M{e},"")', n0)
             ws.write_formula(i0, 15, f'=IFERROR(GF_{idx}*$G{e}+2*$H{e},"")', n0)
             # median of the replicate group (same role, VLP and dataset) - an array formula
-            sel_med = f'({RR("D")}=$D{e})*({RR("E")}=$E{e})*({RR("F")}=$F{e})'
+            sel_med = f'({RR("D")}=$D{e})*({RR("E")}=$E{e})*({RR("F")}=$F{e})*({RR("AD")}=$AD{e})'
             ws.write_array_formula(i0, 16, i0, 16,
                                    f'{{=IFERROR(IF($P{e}="","",MEDIAN(IF({sel_med},{RR("P")}))),"")}}', n0)
             ws.write_formula(i0, 17, f'=IFERROR(ABS($P{e}-$Q{e})/$Q{e},"")', pct0)
@@ -311,6 +331,7 @@ def build(out, nplates, nscan, fills=None, nlev=None):
             ws.write_formula(i0, 21, f'=IF($T{e}=1,$N{e},0)', n1)
             ws.write_formula(i0, 22, f'=IF($D{e}="B",$G{e},"")', n0)
             ws.write_formula(i0, 23, f'=IF($D{e}="B",$H{e},"")', n0)
+            ws.write_formula(i0, 29, f'=IF({mc}${R_RUN + 1 + r}="",1,{mc}${R_RUN + 1 + r})', n0)
         ws.conditional_format(R_W, 0, R_W + NW - 1, 23, {
             "type": "formula", "criteria": f'AND(OR($D{W0}="S",$D{W0}="A"),$T{W0}=0)',
             "format": wb.add_format({"bg_color": "#F8D7D2"})})
@@ -321,7 +342,8 @@ def build(out, nplates, nscan, fills=None, nlev=None):
         ws.write(R_G_H - 1, 0, "One row per dataset and VLP amount. Each shift is measured against that dataset's OWN free-aptamer wells. The t-test is Welch's, which does not assume the two groups scatter equally. Rows with no wells stay empty.", f_note1)
         gh = ["Dataset", "VLP ug/mL", "n wells", "Mean mP", "SD", "SEM", "Sum of mP", "Sum of mP squared",
               "Free aptamer mP", "Shift", "SE of the shift", "t", "p (Welch)", "Window used", "% bound",
-              "Verdict", "VLP nM VP1", "Brightness vs free", "VLP if measured", "n", "VLP nM", "sum y", "sum y2"]
+              "Verdict", "VLP nM VP1", "Brightness vs free", "VLP if measured", "n", "VLP nM", "sum y", "sum y2",
+              "Run of this level", "n free (own run)", "Free aptamer mP (own run)", "SEM free (own run)", "Offset to run 1 (mP)"]
         for c, h in enumerate(gh):
             ws.write(R_G_H, c, h, f_h)
         ws.set_row(R_G_H, 46)
@@ -334,8 +356,8 @@ def build(out, nplates, nscan, fills=None, nlev=None):
             ws.write_formula(i0, 0, f'=IF({lab_ref}="","",{lab_ref})', F(border=1))
             if vi == NLEV:
                 ws.write_formula(i0, 1, f'=IF({lab_ref}="","","free aptamer")', f_ctr)
-                cond = f'{RR("D")},"A",{RR("F")},$A{e}'
-                sel = f'({RR("D")}="A")*({RR("F")}=$A{e})*({RR("T")}=1)'
+                cond = f'{RR("D")},"A",{RR("F")},$A{e},{RR("AD")},1'
+                sel = f'({RR("D")}="A")*({RR("F")}=$A{e})*({RR("AD")}=1)*({RR("T")}=1)'
             else:
                 ws.write_formula(i0, 1, f'=IF(OR({lab_ref}="",${col(C_LEV)}${R_SCAN + 1 + vi}=""),"",${col(C_LEV)}${R_SCAN + 1 + vi})', n2)
                 cond = f'{RR("D")},"S",{RR("F")},$A{e},{RR("E")},$B{e}'
@@ -347,7 +369,18 @@ def build(out, nplates, nscan, fills=None, nlev=None):
             ws.write_formula(i0, 3, f'=IF(OR($C{e}="",$C{e}=0),"",$G{e}/$C{e})', n1)
             ws.write_formula(i0, 4, f'=IF(OR($C{e}="",$C{e}<2),"",SQRT(MAX(0,($H{e}-$G{e}^2/$C{e})/($C{e}-1))))', n1)
             ws.write_formula(i0, 5, f'=IF($E{e}="","",$E{e}/SQRT($C{e}))', n1)
-            ws.write_formula(i0, 8, f'=IF(OR($A{e}="",$D${free_e}=""),"",$D${free_e})', n1)
+            # run of this level, and the free aptamer of THAT run (the free row itself is run 1)
+            if vi == NLEV:
+                ws.write_formula(i0, 23, f'=IF($A{e}="","",1)', n0)
+            else:
+                ws.write_formula(i0, 23, f'=IF($C{e}="","",IFERROR(AVERAGEIFS({RR("AD")},{RR("D")},"S",{RR("F")},$A{e},{RR("E")},$B{e}),1))', n0)
+            ws.write_formula(i0, 24, f'=IF($X{e}="",0,COUNTIFS({RR("D")},"A",{RR("F")},$A{e},{RR("AD")},$X{e},{RR("T")},1))', n0)
+            selr = f'({RR("D")}="A")*({RR("F")}=$A{e})*({RR("AD")}=$X{e})*({RR("T")}=1)'
+            ws.write_formula(i0, 25, f'=IF(OR($X{e}="",$Y{e}=0),"",SUMPRODUCT({selr}*{RR("V")})/$Y{e})', n1)
+            ws.write_formula(i0, 26, f'=IF(OR($X{e}="",$Y{e}<2),"",SQRT(MAX(0,(SUMPRODUCT({selr}*{RR("V")}^2)'
+                                     f'-SUMPRODUCT({selr}*{RR("V")})^2/$Y{e})/($Y{e}-1)))/SQRT($Y{e}))', n2)
+            ws.write_formula(i0, 27, f'=IF(AND(ISNUMBER($Z{e}),ISNUMBER($D${free_e})),$D${free_e}-$Z{e},0)', n2)
+            ws.write_formula(i0, 8, f'=IF(OR($A{e}="",$Z{e}=""),"",$Z{e})', n1)
             if vi == NLEV:
                 for cc in (9, 10, 11, 12, 14):
                     ws.write_blank(i0, cc, None, n1)
@@ -355,10 +388,10 @@ def build(out, nplates, nscan, fills=None, nlev=None):
                 ws.write_blank(i0, 15, None, F(border=1))
             else:
                 ws.write_formula(i0, 9, f'=IF(OR($D{e}="",$I{e}=""),"",$D{e}-$I{e})', n1)
-                ws.write_formula(i0, 10, f'=IF(OR($F{e}="",$F${free_e}=""),"",SQRT($F{e}^2+$F${free_e}^2))', n1)
+                ws.write_formula(i0, 10, f'=IF(OR($F{e}="",$AA{e}=""),"",SQRT($F{e}^2+$AA{e}^2))', n1)
                 ws.write_formula(i0, 11, f'=IF(OR($K{e}="",$K{e}=0,$J{e}=""),"",$J{e}/$K{e})', n2)
-                dfw = (f'(($F{e}^2+$F${free_e}^2)^2)/'
-                       f'(IF($C{e}<2,1E+99,$F{e}^4/($C{e}-1))+IF($C${free_e}<2,1E+99,$F${free_e}^4/($C${free_e}-1)))')
+                dfw = (f'(($F{e}^2+$AA{e}^2)^2)/'
+                       f'(IF($C{e}<2,1E+99,$F{e}^4/($C{e}-1))+IF($Y{e}<2,1E+99,$AA{e}^4/($Y{e}-1)))')
                 ws.write_formula(i0, 12, f'=IFERROR(IF($L{e}="","",TDIST(ABS($L{e}),MAX(1,{dfw}),2)),"")', n3)
                 ws.write_formula(i0, 13, f'=IF($C{e}="","",$C${R_K + 1 + li})', n1)
                 ws.write_formula(i0, 14, f'=IFERROR(IF(OR($J{e}="",$N{e}=""),"",$J{e}/$N{e}),"")', pct0)
@@ -366,13 +399,14 @@ def build(out, nplates, nscan, fills=None, nlev=None):
                                          f'IF(IFERROR($O{e},0)>=0.1,"binds","weak")))', keyt)
             ws.write_formula(i0, 16, f'=IFERROR(IF($B{e}="free aptamer",0,$B{e}*NMPERUG_{idx}),"")', n1)
             ws.write_formula(i0, 17, f'=IFERROR(IF(OR($C{e}="",$C{e}=0),"",(SUMIFS({RR("O")},{cond},{use})/$C{e})'
-                                     f'/(SUMIFS({RR("O")},{RR("D")},"A",{RR("F")},$A{e},{use})/$C${free_e})),"")', n2)
+                                     f'/(SUMIFS({RR("O")},{RR("D")},"A",{RR("F")},$A{e},{RR("AD")},$X{e},{use})/$Y{e})),"")', n2)
             # numeric helpers: blanks would break the scan's SUMPRODUCTs
             ws.write_formula(i0, 18, f'=IF(OR($C{e}="",$C{e}=0,$B{e}="free aptamer"),"",$B{e})', n2)
             ws.write_formula(i0, 19, f'=IF(ISNUMBER($C{e}),$C{e},0)', n0)
             ws.write_formula(i0, 20, f'=IF(ISNUMBER($Q{e}),$Q{e},0)', n1)
-            ws.write_formula(i0, 21, f'=IF(ISNUMBER($G{e}),$G{e},0)', n1)
-            ws.write_formula(i0, 22, f'=IF(ISNUMBER($H{e}),$H{e},0)', n1)
+            # the fit works on mP moved onto the run-1 baseline: add (free run 1 - free own run) to every well
+            ws.write_formula(i0, 21, f'=IF(ISNUMBER($G{e}),$G{e}+$C{e}*$AB{e},0)', n1)
+            ws.write_formula(i0, 22, f'=IF(ISNUMBER($H{e}),$H{e}+2*$AB{e}*$G{e}+$C{e}*$AB{e}^2,0)', n1)
         G1 = G0 + NGRP - 1
         GR = lambda c: f"${c}${G0}:${c}${G1}"
         ws.write(R_G_H - 1, 25, "detection floor (2 x median replicate SD)", f_note1)
@@ -513,8 +547,10 @@ def build(out, nplates, nscan, fills=None, nlev=None):
             for k in range(NLEV):
                 e = g_lo + k
                 ok = f"AND(ISNUMBER($S{e}),IF({CM}=1,ISNUMBER($D{e}),ISNUMBER($J{e})))"
+                # actual mP: free aptamer of run 1 + the shift, so a second run's dots sit on the same baseline
+                ymp = f"IF(AND(ISNUMBER($J{e}),ISNUMBER($D${free_e})),$D${free_e}+$J{e},$D{e})"
                 ws.write_formula(R_SCAN + k, sc, f"=IF({ok},$S{e},{PARK})", n_gen)
-                ws.write_formula(R_SCAN + k, sc + 1, f"=IF({ok},IF({CM}=1,$D{e},$J{e}),0)", n2)
+                ws.write_formula(R_SCAN + k, sc + 1, f"=IF({ok},IF({CM}=1,{ymp},$J{e}),0)", n2)
                 ws.write_formula(R_SCAN + k, sc + 2, f"=IF({ok},IF(ISNUMBER($E{e}),$E{e},0),0)", n2)
             # The tested range is the lowest to the highest VLP amount that has a dot. The curve is drawn solid
             # inside it and dotted below and above it (an extrapolation, not data). Each piece has its own
@@ -603,6 +639,10 @@ def build(out, nplates, nscan, fills=None, nlev=None):
         free_sds = ",".join(f"$E${G0 + li * (NLEV + 1) + NLEV}" for li in range(NLAB))
         nS = f'COUNTIF({RR("D")},"S")+COUNTIF({RR("D")},"A")'
         vg = f"$B${R_VLP + 1}:$M${R_VLP + 8}"
+        # a second run needs its own free-aptamer wells (one per level) and its own blank wells
+        run_prob = (f'SUMPRODUCT(ISNUMBER({GR("X")})*({GR("X")}>1)*({GR("Y")}=0))'
+                    f'+SUMPRODUCT((({RR("D")}="S")+({RR("D")}="A"))*({RR("AD")}>1)'
+                    f'*(COUNTIFS({RR("D")},"B",{RR("AD")},{RR("AD")})+COUNTIFS({RR("D")},"AB",{RR("AD")},{RR("AD")})=0))')
         too_many_lv = f'IFERROR(IF(ISNUMBER(LARGE({vg},COUNTIF({vg},">="&${col(C_LEV)}${R_SCAN + NLEV})+1)),1,0),0)'
         fit_empty = "=" + "+".join(
             f'IF(AND(N($B${R_K + 1 + li})>=4,MAX(${col(C_SCAN + 10 * li + 3)}${R_SCAN + 1}:${col(C_SCAN + 10 * li + 3)}${R_SCAN + nscan})<=0),1,0)'
@@ -611,9 +651,9 @@ def build(out, nplates, nscan, fills=None, nlev=None):
             ("Map complete (problems found)",
              f'=IF({nS}=0,"",SUMPRODUCT(({RR("D")}="S")*({RR("E")}=""))'
              f'+SUMPRODUCT((({RR("D")}="S")+({RR("D")}="A"))*({RR("F")}=""))'
-             f'+MAX(0,MAX({RR("Y")})-{NLAB})+IF(${col(C_LEV)}${R_SCAN + NLEV}="",0,{too_many_lv}))',
+             f'+MAX(0,MAX({RR("Y")})-{NLAB})+IF(${col(C_LEV)}${R_SCAN + NLEV}="",0,{too_many_lv})+{run_prob})',
              '=IF(C{r}="","",IF(C{r}=0,"Pass","Fail"))',
-             f"Counts aptamer + VLP wells with no VLP amount, aptamer wells with no dataset name, datasets beyond the {NLAB} a plate sheet holds, and VLP levels beyond the {NLEV} this file was built for (ask for a file with more levels). Anything above 0 means part of the plate is being ignored."),
+             f"Counts aptamer + VLP wells with no VLP amount, aptamer wells with no dataset name, datasets beyond the {NLAB} a plate sheet holds, and VLP levels beyond the {NLEV} this file was built for (ask for a file with more levels). For a second run (Run grid) it also counts levels with no free-aptamer wells of their own run, and run wells with no blank wells of their own run. Anything above 0 means part of the plate is being ignored or measured against the wrong reference."),
             ("Fluorescein wells (mP)", f'=IFERROR(AVERAGEIFS({RR("N")},{RR("D")},"F"),"")',
              '=IF(C{r}="","no fluorescein wells",IF(ABS(C{r}-20)<=5,"Pass",IF(ABS(C{r}-20)<=10,"Caution","Fail")))',
              "Free fluorescein should read 20 +- 5 mP at the right G. Outside that, suspect the dye, the NaOH or the settings."),
@@ -666,7 +706,7 @@ def build(out, nplates, nscan, fills=None, nlev=None):
     cs.write(0, 0, "Compare the experiments", f_title)
     cs.write(1, 0, "Every dataset from every plate sheet. Empty rows are unused slots. The chart below shows eight of them — it picks the first eight by itself, and you can type a different dataset name over any of the yellow cells in row 1, far to the right, to swap one in.", f_note1)
     cs.write(2, 6, "Compare at this VLP (ug/mL):", f_note1)
-    cs.write(2, 9, 28, f_innum)
+    cs.write(2, 9, compare_vlp, f_innum)
     wb.define_name("CMPVLP", "=Compare!$J$3")
     for c, h in enumerate(["Dataset", "Experiment", "K_d (ug/mL)", "95% from", "95% to", "Window (mP)",
                            "VLP amounts", "Shift there", "% bound there", "Verdict there", "What this fit means"]):
@@ -686,7 +726,10 @@ def build(out, nplates, nscan, fills=None, nlev=None):
             # just wherever the fit happened to stop (often the edge of the scan) and gets misquoted
             cs.write_formula(rowi, 2, f'=IF($A{e}="","",IF({P}!$L${k_e}="measured",{P}!$D${k_e},'
                                       f'IF(N({P}!$B${k_e})>=4,"not pinned down","")))', n2)
-            for c, src, fmt in ((3, "E", n2), (4, "F", n2), (5, "C", n1), (6, "B", n0)):
+            for c, src in ((3, "E"), (4, "F")):           # the 95% range follows K_d: shown only where K_d is
+                cs.write_formula(rowi, c, f'=IF($A{e}="","",IF({P}!$L${k_e}="measured",{P}!${src}${k_e},'
+                                          f'IF(N({P}!$B${k_e})>=4,"—","")))', n2)
+            for c, src, fmt in ((5, "C", n1), (6, "B", n0)):
                 cs.write_formula(rowi, c, f'=IF($A{e}="","",{P}!${src}${k_e})', fmt)
             look = f'MATCH(CMPVLP,{P}!$B${g_lo}:$B${g_hi},0)'
             for c, src, fmt in ((7, "J", n1), (8, "O", pct0), (9, "P", F(border=1))):
@@ -802,7 +845,7 @@ def build(out, nplates, nscan, fills=None, nlev=None):
     for i, (a, b) in enumerate([
             ("1. Settings", "Name the experiment and type the G factor and the aptamer concentration. Dataset names and VLP amounts are read from the map in step 3, so there is nothing to type for them."),
             ("2. Paste", "Paste the two raw 8x12 tables from the Tecan export: parallel first, then perpendicular."),
-            ("3. Map", "Mark every well: its role, its VLP amount, and which dataset it belongs to. The dataset names and VLP levels in the settings fill themselves in from this."),
+            ("3. Map", "Mark every well: its role, its VLP amount, and which dataset it belongs to. The dataset names and VLP levels in the settings fill themselves in from this. Wells copied from a second plate or day get 2 in the Run grid: each run is compared with its own free aptamer."),
             ("4. Read it off", "Step 7 says whether each dataset binds and by how much. Step 8 gives K_d wherever there is a titration."),
             ("5. Compare", "The Compare sheet puts every dataset into one table and one chart.")]):
         sh.write(4 + i, 0, a, f_bold)
@@ -867,6 +910,7 @@ def build(out, nplates, nscan, fills=None, nlev=None):
         ("K scan", "The working behind K_d. The file tries 321 trial K_d values; for each it finds the best window and baseline and adds up the squared gaps between the dots and the curve (SSE). The smallest SSE is the best fit; trials within the F-test limit give the 95% range. One block per dataset, from column AE on each plate sheet. Nothing to type.", "Step 8"),
         ("SSE", "Sum of squared errors: how far the dots sit from a trial curve, squared and added up. Smaller is a better fit.", "Step 8"),
         ("Window", "The mP distance between free aptamer and fully bound aptamer. % bound = shift divided by the window.", "Steps 7, 8"),
+        ("Run", "One plate or one day. Wells copied from a second plate onto the same sheet get 2 in the Run grid. Each run is compared with the free-aptamer wells of its own run and blanked with its own blank wells, because the free aptamer and the counts can differ from day to day. The curve is then fitted through all runs together.", "Step 2"),
         ("Plateau", "The curve flattening at high VLP. Without it the window can only be assumed, and K_d becomes an estimate.", "Step 8"),
         ("K_d", "The VLP amount at which half the aptamer is bound. Smaller means tighter. It is an apparent value here, because a VLP carries many sites.", "Step 8"),
         ("Ligand depletion", "A tight aptamer uses up a real share of the sites, so free VLP is less than the amount added. The fit allows for this.", "Step 8"),
