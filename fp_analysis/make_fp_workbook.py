@@ -104,6 +104,7 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
     key2 = F(bold=True, font_color=DARK, num_format="0.00", bg_color="#DDEBF7", border=1)
     keyt = F(bold=True, font_color=DARK, bg_color="#DDEBF7", border=1)
     f_ctr = F(align="center", border=1, bg_color="#F2F2F2")
+    f_ctrnum = F(align="center", border=1, bg_color="#F2F2F2", num_format='+0.0;-0.0;0.0')
     f_wrapb = F(border=1, text_wrap=True, valign="top")
     f_pass = F(bold=True, font_color="#006100", bg_color="#C6EFCE", border=1)
     f_warn = F(bold=True, font_color="#9C5700", bg_color="#FFEB9C", border=1)
@@ -688,8 +689,10 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
              '=IF(C{r}="","",IF(C{r}=0,"Pass","Fail"))',
              f"Counts aptamer + VLP wells with no VLP amount, aptamer wells with no dataset name, datasets beyond the {NLAB} a plate sheet holds, and VLP levels beyond the {NLEV} this file was built for (ask for a file with more levels). For a second run (Run grid) it also counts levels with no free-aptamer wells of their own run, and run wells with no blank wells of their own run. Anything above 0 means part of the plate is being ignored or measured against the wrong reference."),
             ("Fluorescein wells (mP)", f'=IFERROR(AVERAGEIFS({RR("N")},{RR("D")},"F"),"")',
-             '=IF(C{r}="","no fluorescein wells",IF(ABS(C{r}-20)<=5,"Pass",IF(ABS(C{r}-20)<=10,"Caution","Fail")))',
-             "Free fluorescein should read 20 +- 5 mP at the right G. Outside that, suspect the dye, the NaOH or the settings."),
+             '=IF(C{r}="","no fluorescein wells",C{r}-20)',
+             "Free fluorescein should read about 20 mP at the right G. The number on the right is how far this plate sits from 20 "
+             "(negative = below). It is reported, not graded: the reading depends on the G factor and on the dye and NaOH stock, "
+             "so a large gap is a reason to check those, not a reason to reject the plate.", "num"),
             ("Free aptamer SD (mP)", f'=IFERROR(MEDIAN({free_sds}),"")',
              '=IF(C{r}="","",IF(C{r}<=8,"Pass",IF(C{r}<=15,"Caution","Fail")))',
              "The baseline every shift is measured from. Above about 8 mP the small shifts cannot be trusted."),
@@ -715,11 +718,13 @@ def build(out, nplates, nscan, fills=None, nlev=None, compare_vlp=28):
              '=""',
              "For information: if the background climbs steeply with VLP, the matched blank is doing real work."),
         ]
-        for i, (lab, val, verd, note) in enumerate(checks):
+        for i, chk in enumerate(checks):
+            lab, val, verd, note = chk[:4]
+            vfmt = f_ctrnum if (len(chk) > 4 and chk[4] == "num") else f_ctr
             r0, e = R_CHK + 1 + i, R_CHK + 2 + i
             ws.write(r0, 0, lab, f_txt)
             ws.write_formula(r0, 2, val, n2)
-            ws.write_formula(r0, 3, verd.format(r=e), f_ctr)
+            ws.write_formula(r0, 3, verd.format(r=e), vfmt)
             ws.merge_range(r0, 4, r0, 10, note, f_note)
             ws.set_row(r0, 26)
         for fmt, word in ((f_pass, "Pass"), (f_warn, "Caution"), (f_fail, "Fail")):
