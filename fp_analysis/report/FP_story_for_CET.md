@@ -6,10 +6,9 @@ A short account of the method and what it has shown so far.
 
 We have seven candidate DNA aptamer constructs said to bind norovirus GII.4 (an eighth, Beier,
 was run separately and is not included here). We need to know which of them actually bind the
-virus-like particle in solution, and how tightly. Surface methods (ELISA-style plates)
-immobilise the particle, which can create binding that does not exist in solution and can hide
-binding that does. We wanted a method that watches the aptamer and the VLP meet while both are
-free in buffer.
+virus-like particle in solution, and how tightly. Surface methods immobilise the particle,
+which can create binding that does not exist in solution and hide binding that does. We wanted
+to watch the aptamer and the VLP meet while both are free in buffer.
 
 ## How fluorescence polarisation works
 
@@ -18,10 +17,10 @@ polarised light and measure the emitted light through two filters: one parallel 
 excitation, one perpendicular. The ratio of the two tells us how much the molecule rotated
 during the few nanoseconds between absorbing and re-emitting a photon.
 
-A small, free aptamer tumbles quickly and scrambles the polarisation, so the two channels read
-almost the same and the polarisation is low. When that aptamer binds a VLP, it is suddenly part
-of a particle some ten million times heavier, which barely moves on that timescale. The emitted
-light stays polarised and the reading rises. The quantity we report is
+A free aptamer tumbles quickly and scrambles the polarisation, so the two channels read almost
+the same and the reading is low. Bound to a VLP, it is part of a particle ten million times
+heavier that barely moves on that timescale, so the light stays polarised and the reading
+rises. The quantity we report is
 
 > mP = 1000 x (G x I-parallel - I-perpendicular) / (G x I-parallel + I-perpendicular)
 
@@ -39,15 +38,15 @@ coat protein.
 Three controls run on every plate, and they matter:
 
 - **VLP-only wells at every VLP amount.** VLPs scatter light, and the scatter grows with
-  concentration. Each sample well is corrected against a blank at its own VLP amount, not
-  against a single pooled blank, so the rise we report is binding and not scatter.
+  concentration. Each sample well is corrected against a blank at its own VLP amount, not a
+  single pooled blank, so the rise we report is binding, not scatter.
 - **Free aptamer wells.** Every shift is measured against the free aptamer read on the same
   plate, on the same day.
 - **Fluorescein and buffer wells**, to check the instrument and the blanks.
 
-The analysis is deliberately conservative. A shift counts as real only if it clears a detection
-floor set at twice the median scatter between replicates on that plate, *and* survives a Welch
-t-test. Either test alone would be too easy to pass.
+The analysis is deliberately conservative: a shift counts as real only if it clears a detection
+floor of twice the median scatter between replicates on that plate, *and* survives a Welch
+t-test. Either alone would be too easy to pass.
 
 ## What we found
 
