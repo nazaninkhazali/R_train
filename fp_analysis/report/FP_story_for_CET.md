@@ -4,8 +4,8 @@ A short account of the method and what it has shown so far.
 
 ## The problem
 
-We have seven candidate DNA aptamer constructs said to bind norovirus GII.4 (an eighth, Beier,
-was run separately and is not included here). We need to know which of them actually bind the
+We have seven candidate DNA aptamer constructs said to bind norovirus GII.4. An eighth, Beier,
+was run separately under different conditions and has a section of its own below. We need to know which of them actually bind the
 virus-like particle in solution, and how tightly. Surface methods immobilise the particle,
 which can create binding that does not exist in solution and hide binding that does. We wanted
 to watch the aptamer and the VLP meet while both are free in buffer.
@@ -80,6 +80,37 @@ detection floors. AP4-11 is the awkward case: it clears its floor at two of thir
 amounts and shows no trend across the titration, which is close to what chance alone produces.
 We record it as weak but would not present it as a binder.
 
+## Beier: the informative negative
+
+Beier carries the tightest reported affinity of any aptamer in this panel, and in our hands it
+produces no measurable shift. We tested it at 20 nM against 5.5 µg/mL of VLP at four pH values:
+
+| pH | Free aptamer (mP) | Shift (mP) | p |
+|---|---|---|---|
+| 6.0 | 130.8 | −10.2 ± 9.9 | 0.37 |
+| 6.5 | 117.6 | +16.2 ± 7.1 | 0.11 |
+| 7.0 | 101.9 | +6.3 ± 10.8 | 0.59 |
+| 7.5 | 108.6 | −0.3 ± 5.5 | 0.95 |
+
+**This is not yet a firm negative, and I would not present it as one.** Every other aptamer was
+judged at 70 µg/mL of VLP. Beier has only ever been run at 5.5 µg/mL, and at that concentration
+even Buf-2 — our best binder — shifts just +37 mP. A weak binder would be invisible there
+whatever the pH. The honest statement is that Beier has not yet been tested at a concentration
+where a negative result would mean anything.
+
+Two features are worth noting in their own right. Its free polarisation is anomalously high,
+95–131 mP against 42–75 mP for every other construct of similar length, so something is
+restricting its label — and a restricted label raises the baseline and compresses the window
+that any binding signal has to work in. Separately, its FAM brightness falls steeply below pH
+7, retaining only 16 % of the pH 7.5 signal at pH 6, which makes the two low-pH rows the least
+reliable of the four.
+
+If the negative does hold at 70 µg/mL, the most likely explanation is the assay format. The
+reported affinities come from surface-based assays, where immobilised target permits avidity
+effects that solution-phase FP deliberately excludes. An aptamer that performs well on a plate
+surface need not bind a freely diffusing particle. That would be a result worth reporting in
+itself, but we cannot claim it yet.
+
 ## What we can and cannot claim
 
 I want to be plain about the limits, because they bear directly on how the numbers should be
@@ -109,10 +140,12 @@ days are still to come.
 
 1. Push Buf-2 and SMV25 beyond 70 µg/mL, or drop the aptamer concentration, to reach a plateau
    and measure real affinities for the 20 nM series.
-2. Compare 5'-FAM against 3'-FAM on Buf-2 — a single 24-well plate — to test whether the label
+2. Beier at 20 nM with 70 µg/mL of VLP, on the same plate as a Buf-2 positive control. This is
+   what turns the Beier result from suggestive into firm, in either direction.
+3. Compare 5'-FAM against 3'-FAM on Buf-2 — a single 24-well plate — to test whether the label
    position is costing us assay window.
-3. Repeat the 70 µg/mL points on a second day.
-4. A nuclease digest of the free aptamers, to confirm that the baseline readings behave as
+4. Repeat the 70 µg/mL points on a second day.
+5. A nuclease digest of the free aptamers, to confirm that the baseline readings behave as
    labelled DNA should.
 
 All plates are analysed in one Excel workbook that recalculates from the raw instrument export,

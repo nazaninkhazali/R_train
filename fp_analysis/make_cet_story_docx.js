@@ -56,12 +56,30 @@ function resultsTable() {
     ] });
 }
 
+const PW = [1600, 2800, 2700, 2538];                      // sums to 9638
+function phTable() {
+  const head = ['pH', 'Free aptamer (mP)', 'Shift (mP)', 'p'];
+  const rows = [
+    ['6.0', '130.8', '\u221210.2 \u00b1 9.9', '0.37'],
+    ['6.5', '117.6', '+16.2 \u00b1 7.1', '0.11'],
+    ['7.0', '101.9', '+6.3 \u00b1 10.8', '0.59'],
+    ['7.5', '108.6', '\u22120.3 \u00b1 5.5', '0.95'],
+  ];
+  return new Table({ columnWidths: PW, width: { size: CW, type: WidthType.DXA },
+    rows: [
+      new TableRow({ tableHeader: true, children: head.map((t, i) =>
+        cell(t, PW[i], { bold: true, color: 'FFFFFF', fill: DARK, align: AlignmentType.CENTER })) }),
+      ...rows.map((r, ri) => new TableRow({ cantSplit: true, children: r.map((t, i) =>
+        cell(t, PW[i], { fill: ri % 2 ? 'F2F6FA' : undefined, align: AlignmentType.CENTER })) })),
+    ] });
+}
+
 const B = [];
 B.push(new Paragraph({ style: 'Title', children: rt('Measuring aptamer binding to norovirus VLPs by fluorescence polarisation') }));
 B.push(para('A short account of the method and what it has shown so far.', { italics: true, color: GREY, after: 220 }));
 
 B.push(h1('The problem'));
-B.push(para('We have seven candidate DNA aptamer constructs said to bind norovirus GII.4 (an eighth, Beier, was run separately and is not included here). We need to know which of them actually bind the virus-like particle in solution, and how tightly. Surface methods immobilise the particle, which can create binding that does not exist in solution and hide binding that does. We wanted to watch the aptamer and the VLP meet while both are free in buffer.'));
+B.push(para('We have seven candidate DNA aptamer constructs said to bind norovirus GII.4. An eighth, Beier, was run separately under different conditions and has a section of its own below. We need to know which of them actually bind the virus-like particle in solution, and how tightly. Surface methods immobilise the particle, which can create binding that does not exist in solution and hide binding that does. We wanted to watch the aptamer and the VLP meet while both are free in buffer.'));
 
 B.push(h1('How fluorescence polarisation works'));
 B.push(para("Each aptamer carries a fluorescein (FAM) tag on its 5' end. We illuminate the well with polarised light and measure the emitted light through two filters: one parallel to the excitation, one perpendicular. The ratio of the two tells us how much the molecule rotated during the few nanoseconds between absorbing and re-emitting a photon."));
@@ -86,6 +104,14 @@ B.push(para('**Buf-2 is clearly the best binder.** It gives a shift of 185 mP, s
 B.push(para('**The full-length constructs beat their variable regions.** For both SMV25 and M6-2 the variable region alone binds far more weakly than the full-length sequence. The flanking constant regions are therefore not inert spacers; they are part of what makes these aptamers work. That is worth knowing before anyone truncates them for a sensor.'));
 B.push(para('**Two aptamers show nothing.** AP17-4 and the M6-2 variable region give shifts below their detection floors. AP4-11 is the awkward case: it clears its floor at two of thirteen VLP amounts and shows no trend across the titration, which is close to what chance alone produces. We record it as weak but would not present it as a binder.'));
 
+B.push(h1('Beier: the informative negative'));
+B.push(para('Beier carries the tightest reported affinity of any aptamer in this panel, and in our hands it produces no measurable shift. We tested it at 20 nM against 5.5 µg/mL of VLP at four pH values:', { after: 70, keepNext: true }));
+B.push(phTable());
+B.push(para('', { after: 40 }));
+B.push(para('**This is not yet a firm negative, and I would not present it as one.** Every other aptamer was judged at 70 µg/mL of VLP. Beier has only ever been run at 5.5 µg/mL, and at that concentration even Buf-2 — our best binder — shifts just +37 mP. A weak binder would be invisible there whatever the pH. The honest statement is that Beier has not yet been tested at a concentration where a negative result would mean anything.'));
+B.push(para('Two features are worth noting in their own right. Its free polarisation is anomalously high, 95–131 mP against 42–75 mP for every other construct of similar length, so something is restricting its label — and a restricted label raises the baseline and compresses the window that any binding signal has to work in. Separately, its FAM brightness falls steeply below pH 7, retaining only 16 % of the pH 7.5 signal at pH 6, which makes the two low-pH rows the least reliable of the four.'));
+B.push(para('If the negative does hold at 70 µg/mL, the most likely explanation is the assay format. The reported affinities come from surface-based assays, where immobilised target permits avidity effects that solution-phase FP deliberately excludes. An aptamer that performs well on a plate surface need not bind a freely diffusing particle. That would be a result worth reporting in itself, but we cannot claim it yet.'));
+
 B.push(h1('What we can and cannot claim'));
 B.push(para('I want to be plain about the limits, because they bear directly on how the numbers should be read.'));
 B.push(para('**Only one curve reaches a plateau.** At 20 nM aptamer, none of the seven saturates by 70 µg/mL — Buf-2 is at roughly two-thirds of its projected maximum there and would need several hundred µg/mL to flatten. Without a plateau the binding model has a free parameter it cannot pin down, so **we quote no dissociation constant for any of the 20 nM datasets.** The one K_{d} above comes from the 5 nM Buf-2 plate, which does plateau. The analysis workbook marks every curve as plateau reached or not reached and withholds K_{d} accordingly, rather than reporting a number the data do not support.'));
@@ -95,6 +121,7 @@ B.push(para('Each result also rests on a single plate per aptamer at the top VLP
 
 B.push(h1('Next steps'));
 B.push(numitem('Push Buf-2 and SMV25 beyond 70 µg/mL, or drop the aptamer concentration, to reach a plateau and measure real affinities for the 20 nM series.'));
+B.push(numitem('Beier at 20 nM with 70 µg/mL of VLP, on the same plate as a Buf-2 positive control. This is what turns the Beier result from suggestive into firm, in either direction.'));
 B.push(numitem("Compare 5'-FAM against 3'-FAM on Buf-2 — a single 24-well plate — to test whether the label position is costing us assay window."));
 B.push(numitem('Repeat the 70 µg/mL points on a second day.'));
 B.push(numitem('A nuclease digest of the free aptamers, to confirm that the baseline readings behave as labelled DNA should.'));
